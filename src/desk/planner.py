@@ -397,6 +397,8 @@ class PlannerRunner(Runner):
         out = []
         for cid in dict.fromkeys(candidate_ids):
             c, src = self._cand(cid)
+            if cid not in self.skipped_cands:
+                self.left_out.append((src.id, c.label, c.quote, reason))
             self.skipped_cands[cid] = reason
             stored = self.library.latest(c.record_id)
             note = "left out"

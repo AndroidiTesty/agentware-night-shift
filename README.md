@@ -98,7 +98,7 @@ Cost, as measured: one live run over the 32 fixtures $0.2261 (trace `traces/2026
 3. **Extract.** A model call returns candidate facts, each with a quote. The answer must match a schema; a bad answer gets one repair request and is then dropped.
 4. **Verify.** Code looks for the quote in the source text, and checks that the quote states the value (date, year, time, amount). The model cannot mark anything verified.
 5. **Store.** The library only adds versions. A changed deadline becomes a new version that points to the old one. Nothing is overwritten or deleted.
-6. **Result.** `brief.md` (verified, other dates, changes, disputed, unverified), `deadlines.ics` (verified deadlines with a full date only; the model tags each date as deadline, start, period, offer or event, and only deadlines go into the calendar and the note, `tests/test_outputs.py::test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_apart`), `questions/<run>.md`, and one note in `outbox/` addressed to the owner, listing deadlines in the next 14 days (verified ones, and disputed ones marked DISPUTED).
+6. **Result.** `brief.md` (verified, other dates, changes, disputed, unverified, left out by the planner with its reason), `deadlines.ics` (verified deadlines with a full date only; the model tags each date as deadline, start, period, offer or event, and only deadlines go into the calendar and the note, `tests/test_outputs.py::test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_apart`), `questions/<run>.md`, and one note in `outbox/` addressed to the owner, listing deadlines in the next 14 days (verified ones, and disputed ones marked DISPUTED).
 
 Tools and the rule behind each: [AGENT.md](AGENT.md).
 

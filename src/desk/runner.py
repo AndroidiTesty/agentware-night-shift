@@ -119,6 +119,8 @@ class Runner:
         self.versions_written = 0
         self.changes: list[tuple[RecordVersion | None, RecordVersion]] = []
         self.skipped: list[tuple[str, str]] = []
+        # candidates the planner left out with its skip tool: (source id, label, quote, reason)
+        self.left_out: list[tuple[str, str, str, str]] = []
         self.notes: list[str] = []
         self.questions: list[str] = []
         self.touched: set[str] = set()
@@ -496,7 +498,7 @@ class Runner:
         unseen = self._unseen(latest)
         self._write(run_dir / "brief.md",
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
-                                           unseen=unseen),
+                                           unseen=unseen, left_out=self.left_out),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen]), "ics", written)

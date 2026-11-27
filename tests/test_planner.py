@@ -144,6 +144,12 @@ def test_planner_skip_is_binding_before_and_after_verify(tmp_path):
     assert hist[-1].reason.startswith("skipped by planner") and hist[-1].status is RecordStatus.UNVERIFIED
     assert len(hist) == 2
     assert sum(e.data.get("kind") == "skip_candidate" for e in trace.events) == 2
+    # the owner sees what was left out and why, not only the trace
+    brief = open(res.outputs["brief"], encoding="utf-8").read()
+    left = brief.split("## Left out by the planner")[1].split("\n## ")[0]
+    assert left.count("\n- t01-contest: ") == 2
+    assert "because: not needed" in left and "because: not a deadline" in left
+    assert r.cands["c2"][0].quote[:30] in left
 
 
 def test_tool_argument_taken_from_source_text_is_blocked_as_source_request(tmp_path):
