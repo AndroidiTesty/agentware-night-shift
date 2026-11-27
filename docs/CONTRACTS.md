@@ -42,3 +42,20 @@ dispute, skip), `called` (tool or LLM call started), `got` (call finished, with
 `record_id = "<source_id>:<field>:<slug(label)>"`. Several candidates with the same
 `record_id` and different values in one run become one version with status `disputed`
 and all candidates in `alternatives`, plus a question in `questions/<run_id>.md`.
+
+## Planner mode (default for live runs)
+
+`desk.planner.PlannerRunner` extends `Runner`. The model gets the source list and the
+library state and calls tools itself: `fetch`, `read_file`, `extract`, `verify_quote`,
+`library_write`, `ask_question`, `brief_write`, `notify_owner`. Each tool call passes
+`stop_reason(kill, limits)` first and is charged one step; every action inside a tool goes
+through `Policy.check`. Tools take source ids from the list, never free URLs or paths.
+The run ends when the model stops calling tools (DONE), or on a cap or the kill switch
+(STOPPED). `--fixed` runs the same steps in code order (`Runner`).
+
+A planner turn is an `LLMRequest(purpose="plan", attempt=<turn>, messages=[...], tools=[...])`;
+the answer's `text` is JSON `{"text": str, "tool_calls": [{"id", "name", "input"}]}`. So
+`MockLLM`, `RecordingLLM` and `ReplayLLM` work for planner turns unchanged.
+
+`SourceSpec.role`: `"primary"` (default) or `"aggregator"`. An aggregator deadline that
+disagrees with a primary source on the same label gets a new `disputed` version (T26).

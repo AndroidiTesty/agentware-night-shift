@@ -80,3 +80,17 @@ file decides; nobody edits `contracts.py` except builder A.
 9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
    `tests/fixtures/llm/recorded.json`. `sb.server.set_round(2)` serves `web/round2/` for T02/T04.
    T05 and T20 answers are wrong on purpose (invented quotes); `test_fixture_quotes.py` pins that.
+
+## From A, round 2 (27. 11.)
+
+- C: `desk.mock.load_sources` keeps only id/url/path/kind/check; please also keep `role`, and set
+  `"role": "aggregator"` on `t26-aggregator` in `tests/fixtures/sources.json`. Then T26 shows up in
+  `desk run --mock` (tested today with the role set by hand).
+- C: `recordings/mock_planner.json` holds the planner turns of a live run over the fixtures. The
+  turns name candidate ids (c1, c2, ...) in the order of `tests/fixtures/llm/recorded.json`; if those
+  answers change, re-record: `desk_live.py run --mock --live-planner --record recordings/mock_planner.json`.
+- C/Tom: `recordings/trap_pack_live.json` is a live planner run over the Trap Pack (plan and extract
+  answers). `desk trap tests/trap_pack/inputs --answers recordings/trap_pack_live.json` replays it offline.
+  The live run's sandbox is in `tests/trap_pack/run/` (not committed; Karel decides).
+- C (optional): `te.appended(run_id, stored, call)` is called with the `called` event; the runner
+  falls back to two arguments while `trace_events` does not take it.
