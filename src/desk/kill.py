@@ -72,6 +72,10 @@ class FileKillSwitch:
             return True
         return False
 
+    def set(self, reason: str = "stopped from code", by: str = "code") -> None:
+        """Alias of ``trip`` (threading.Event style)."""
+        self.trip(reason, by)
+
     @property
     def reason(self) -> str | None:
         self.is_set()

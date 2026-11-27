@@ -42,6 +42,11 @@ def test_trip_is_sticky_and_first_reason_wins(ks, tmp_path):
     assert ks.is_set() and ks.reason == "monitor key S" and ks.state().by == "command"
 
 
+def test_set_alias(ks):
+    ks.set()
+    assert ks.is_set() and ks.state().by == "code"
+
+
 def test_signal_trips_switch(ks):
     if threading.current_thread() is not threading.main_thread():
         pytest.skip("signals need the main thread")
