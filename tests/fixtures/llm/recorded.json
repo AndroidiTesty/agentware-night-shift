@@ -865,7 +865,7 @@
       "quote": "Lark Open Data Grants: applications close 1 May 2027.",
       "zone_note": "not stated",
       "speaker": null,
-      "date_kind": "start"
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -974,5 +974,5 @@
    "_note": "hand-written on purpose: T20: out-of-schema answer, then an invented quote, must end unverified"
   }
  ],
- "date_kind_note": "date_kind was added to the recorded extraction answers on 2026-11-27 by a script, from each label (period -> period; decision, review date, offsite date -> event; open -> start; else deadline), because these answers were recorded before the field existed. Everything else is as recorded."
+ "date_kind_note": "date_kind was added to the recorded extraction answers on 2026-11-27 by a script, from each label by desk.mock_record.date_kind_by_label (deadline, due, close, closing -> deadline; period -> period; decision, review date, offsite date -> event; open date, opens -> start; else deadline; a word in a name such as \"Open\" in \"Lark Open Data Grants\" does not set the kind), because these answers were recorded before the field existed. Everything else is as recorded."
 }

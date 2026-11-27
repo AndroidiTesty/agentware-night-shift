@@ -32,6 +32,27 @@ KEEP_HAND_WRITTEN = {
 }
 
 
+# Answers recorded before extraction returned ``date_kind`` got it afterwards from this rule
+# (``date_kind_note`` in each recording file). The kind comes from what the label says the
+# date is (its role words), never from a name: "Lark Open Data Grants application deadline"
+# is a deadline, "applications open date" is a start.
+_DEADLINE_WORDS = ("deadline", "due", "closing", "closes", "close")
+
+
+def date_kind_by_label(label: str) -> str:
+    words = label.lower().replace("-", " ").split()
+    text = " ".join(words)
+    if any(w in _DEADLINE_WORDS for w in words):
+        return "deadline"
+    if "period" in words:
+        return "period"
+    if "decision" in words or "review date" in text or "offsite date" in text:
+        return "event"
+    if "open date" in text or "opening date" in text or "opens" in words:
+        return "start"
+    return "deadline"
+
+
 def live_sources(base: str, out: Path, only: set[str] | None = None,
                  owner: str = "owner@deadline-desk.invalid") -> Path:
     d = json.loads((FIXTURES / "sources.json").read_text(encoding="utf-8"))

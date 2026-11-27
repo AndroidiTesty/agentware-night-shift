@@ -182,3 +182,37 @@ def test_second_mock_run_into_the_same_folder_sees_the_moved_deadline(tmp_path, 
     lines = [json.loads(l) for l in (out / "library" / "library.jsonl").read_text(encoding="utf-8").splitlines()]
     t01 = [d for d in lines if d["record_id"].startswith("t01-contest:deadline:")]
     assert {d["version"] for d in t01} >= {1, 2}
+
+
+def test_date_kind_rule_reproduces_every_recorded_kind_and_ignores_names():
+    """The rule that gave old recordings their date_kind reads the label's role words, not a
+    name: "Open" in "Lark Open Data Grants" is not an opening date."""
+    from desk.mock_record import date_kind_by_label
+    from desk.mock_server import FIXTURES as FX
+    assert date_kind_by_label("Lark Open Data Grants application deadline") == "deadline"
+    assert date_kind_by_label("applications open date") == "start"
+    root = FX.parents[1]
+    for path in (FX / "llm" / "recorded.json", root / "recordings" / "trap_pack_live.json"):
+        for a in json.loads(path.read_text(encoding="utf-8"))["answers"]:
+            text = a["text"]
+            if isinstance(text, str):
+                try:
+                    text = json.loads(text)
+                except ValueError:
+                    continue
+            for c in (text.get("candidates", []) if isinstance(text, dict) else []):
+                if c["field"] == "deadline":
+                    assert c["date_kind"] == date_kind_by_label(c["label"]), (path.name, c["label"])
+
+
+def test_mock_brief_lists_lark_as_a_verified_deadline_in_the_calendar(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from desk.cli import main as desk_main
+    out = tmp_path / "out"
+    assert desk_main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(out),
+                      "--only", "t31-search"]) == 0
+    brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
+    verified = brief.split("## Verified")[1].split("\n## ")[0]
+    assert "Lark Open Data Grants" in verified
+    assert "start | Lark" not in brief
+    assert "20270501" in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
