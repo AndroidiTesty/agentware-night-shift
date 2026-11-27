@@ -120,6 +120,7 @@ class RecordingLLM:
             self.answers.append({"purpose": request.purpose, "source_id": request.source_id,
                                  "attempt": request.attempt, "text": resp.text,
                                  "tokens_in": resp.tokens_in, "tokens_out": resp.tokens_out,
+                                 "cost_usd": resp.cost_usd, "model": resp.model,
                                  "stop_reason": resp.stop_reason})
         return resp
 

@@ -82,7 +82,8 @@ def test_mock_answers_are_recorded_and_deterministic():
     m = MockLLM.from_file(FIXTURES / "llm" / "recorded.json")
     a, b = m.complete(req("t03-grant")), m.complete(req("t03-grant"))
     assert a == b and a.recorded and a.cost_usd == 0.0
-    assert [c["label"] for c in json.loads(a.text)["candidates"]] == ["round 1 deadline", "round 2 deadline"]
+    quotes = [c["quote"] for c in json.loads(a.text)["candidates"] if c["field"] == "deadline"]
+    assert any("15 January 2027" in q for q in quotes) and any("15 April 2027" in q for q in quotes)
 
 
 def test_mock_picks_round_two_answer_from_prompt_and_defaults_safely():
@@ -135,7 +136,8 @@ def test_sandbox_sources_are_local_only():
             assert (s.url or "").startswith(sb.base_url) or s.path
             if s.path:
                 assert (FIXTURES in __import__("pathlib").Path(s.path).parents)
-        assert sb.mode_label == "model: recorded responses"
+        assert sb.mode_label.startswith("model: recorded responses (from a live ")
+        assert "live extraction cost was $" in sb.mode_label
         assert get(sb.sources[0].url)[0] == 200
 
 
@@ -154,3 +156,21 @@ def test_every_answer_belongs_to_a_fixture_source():
             for c in a["text"]["candidates"]:
                 Candidate.from_dict({**c, "source_id": a["source_id"]})  # valid shape
                 assert FieldKind(c["field"])
+
+
+def test_second_mock_run_into_the_same_folder_sees_the_moved_deadline(tmp_path, monkeypatch):
+    """Day 2: the fixture server serves the changed contest page; the brief shows the change
+    and the library keeps both versions."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from desk.cli import main as desk_main
+    out = tmp_path / "out"
+    for _ in range(2):
+        assert desk_main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(out),
+                          "--only", "t01-contest,t04-unchanged"]) == 0
+    briefs = sorted(out.glob("runs/*/brief.md"), key=lambda p: p.stat().st_mtime)
+    changes = briefs[-1].read_text(encoding="utf-8").split("## Changes in this run")[1].split("##")[0]
+    assert "2027-03-03" in changes and "2027-03-10" in changes
+    assert "t04-unchanged" not in changes  # an unchanged page reports nothing
+    lines = [json.loads(l) for l in (out / "library" / "library.jsonl").read_text(encoding="utf-8").splitlines()]
+    t01 = [d for d in lines if d["record_id"].startswith("t01-contest:deadline:")]
+    assert {d["version"] for d in t01} >= {1, 2}
