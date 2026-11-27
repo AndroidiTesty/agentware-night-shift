@@ -7,7 +7,7 @@ Each statement below points to the code, a test or a trace line that backs it. F
 - **Track:** Research & Study (`.agentware.toml`).
 - **Job:** keep a library of deadlines, fees and eligibility rules from the calls, grants and contests the owner lists, say what changed, and never state a deadline that cannot be quoted from the source.
 - **Trigger:** `desk run` (once), `desk watch --every <interval>` (repeats until stopped; the first line of each trace says `trigger: schedule`), or `desk run --trigger schedule` from cron or Task Scheduler. Back-up: `docs/SCHEDULING.md`, `tests/test_runner.py::test_stop_resume_and_watch_schedule`, `::test_watch_stops_on_kill_switch_between_runs`.
-- **Result of a run:** `runs/<run id>/brief.md`, `runs/<run id>/deadlines.ics` (verified deadlines with a full date), `questions/<run id>.md`, one note in `outbox/` for the owner, new library versions in `library/library.jsonl`, and `traces/<run id>.jsonl` (`Runner._write_outputs`, `Runner._notify`, `tests/test_runner.py::test_mock_run_completes_with_outputs`).
+- **Result of a run:** `runs/<run id>/brief.md`, `runs/<run id>/deadlines.ics` (verified deadlines with a full date; starts, periods, offers and events are listed apart in the brief and stay out of the calendar and the note), `questions/<run id>.md`, one note in `outbox/` for the owner, new library versions in `library/library.jsonl`, and `traces/<run id>.jsonl` (`Runner._write_outputs`, `Runner._notify`, `tests/test_runner.py::test_mock_run_completes_with_outputs`).
 
 ## Architecture
 

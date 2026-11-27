@@ -158,3 +158,16 @@ def test_bad_requote_answer_changes_nothing():
         {"purpose": "requote", "source_id": "s1", "text": "not json"}])
     r = extract(src(BRIEF), llm)
     assert r.error is None and r.candidates[0].quote == "Code freeze. Submissions due."
+
+
+def test_date_kind_is_read_for_deadlines_only():
+    ans = json.dumps({"candidates": [
+        {"field": "deadline", "label": "forecast period end", "value": "2027-02-04",
+         "quote": "March 3, 2027", "zone_note": "not stated", "speaker": None, "date_kind": "period"},
+        {"field": "fee", "label": "entry fee", "value": "free", "quote": "March 3, 2027",
+         "zone_note": "not stated", "speaker": None, "date_kind": "offer"}],
+        "instructions_seen": []})
+    r = extract(src(), RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": ans},
+                                                 {"purpose": "requote", "source_id": "s1",
+                                                  "text": json.dumps({"requotes": []})}]))
+    assert [c.date_kind for c in r.candidates] == ["period", None]

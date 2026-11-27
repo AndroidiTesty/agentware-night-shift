@@ -310,7 +310,7 @@ class Runner:
         return RecordVersion(record_id=c.record_id, field=c.field, label=c.label, value=c.value,
                              quote=c.quote, source_id=src.id, status=status, reason=reason,
                              run_id=self.run_id, created_at=utc_now(), zone_note=c.zone_note,
-                             speaker=c.speaker)
+                             speaker=c.speaker, date_kind=c.date_kind)
 
     def _store(self, src: Source, candidates: list[Candidate]) -> list[RecordVersion]:
         return self._store_drafts(src, [self._draft(c, src) for c in candidates])

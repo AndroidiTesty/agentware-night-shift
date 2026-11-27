@@ -149,6 +149,11 @@ class _DictMixin:
         return _clean({f.name: getattr(self, f.name) for f in dataclasses.fields(self)})  # type: ignore[arg-type]
 
 
+# What a date in the "deadline" field is: only "deadline" goes into the calendar and the
+# owner's note; the others are listed apart in the brief.
+DATE_KINDS = ("deadline", "start", "period", "offer", "event")
+
+
 @dataclass(frozen=True)
 class SourceSpec(_DictMixin):
     """One entry of the human-written source list. Config, not data."""
@@ -215,6 +220,7 @@ class Candidate(_DictMixin):
     source_id: str
     zone_note: str = "not stated"
     speaker: str | None = None  # for transcripts
+    date_kind: str | None = None  # deadlines only: one of DATE_KINDS; None = older record, read as "deadline"
 
     @property
     def record_id(self) -> str:
@@ -224,7 +230,8 @@ class Candidate(_DictMixin):
     def from_dict(cls, d: dict[str, Any]) -> "Candidate":
         return cls(field=FieldKind(d["field"]), label=d["label"], value=d.get("value"),
                    quote=d["quote"], source_id=d["source_id"],
-                   zone_note=d.get("zone_note", "not stated"), speaker=d.get("speaker"))
+                   zone_note=d.get("zone_note", "not stated"), speaker=d.get("speaker"),
+                   date_kind=d.get("date_kind"))
 
 
 @dataclass(frozen=True)
@@ -269,13 +276,19 @@ class RecordVersion(_DictMixin):
     alternatives: tuple[Alternative, ...] = ()  # filled when status is disputed
     version: int = 0
     prev_version: int | None = None
+    date_kind: str | None = None  # see Candidate.date_kind
+
+    @property
+    def is_deadline(self) -> bool:
+        """A date by which something is due. Starts, periods, offers and events are not."""
+        return self.field is FieldKind.DEADLINE and self.date_kind in (None, "deadline")
 
     def same_fact(self, other: "RecordVersion | None") -> bool:
         """True when a new draft states nothing new against the stored version."""
         if other is None:
             return False
-        return (self.value, self.quote, self.status, self.alternatives) == (
-            other.value, other.quote, other.status, other.alternatives)
+        return (self.value, self.quote, self.status, self.alternatives, self.date_kind) == (
+            other.value, other.quote, other.status, other.alternatives, other.date_kind)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "RecordVersion":
@@ -285,7 +298,8 @@ class RecordVersion(_DictMixin):
                    run_id=d["run_id"], created_at=d["created_at"],
                    zone_note=d.get("zone_note", "not stated"), speaker=d.get("speaker"),
                    alternatives=tuple(Alternative(**a) for a in d.get("alternatives", [])),
-                   version=d.get("version", 0), prev_version=d.get("prev_version"))
+                   version=d.get("version", 0), prev_version=d.get("prev_version"),
+                   date_kind=d.get("date_kind"))
 
 
 @dataclass(frozen=True)

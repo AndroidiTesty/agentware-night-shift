@@ -35,6 +35,12 @@ Return only facts the source states. For each fact:
 - field: "deadline" (any date by or on which something is due, closes, renews,
   starts or takes place, including dates in calendar attachments), "fee" or
   "eligibility"
+- date_kind: for deadlines, what the date is: "deadline" (something is due or
+  closes by then: submission, registration, application, payment), "start"
+  (something opens or begins), "period" (start or end of a window that is not
+  itself a due date, e.g. a forecast period or judging period), "offer" (a promo
+  code, credit or discount that expires), "event" (something takes place or is
+  announced: results, ceremony, session). For fees and eligibility use null.
 - label: short name of what the fact is about, e.g. "essay submission deadline".
   Use the same label when the source gives different values for the same thing.
 - value: for deadlines an ISO 8601 date or date-time with offset if stated
@@ -99,6 +105,7 @@ class CandidateOut(BaseModel):
     quote: str = Field(min_length=1, max_length=600)
     zone_note: str = "not stated"
     speaker: str | None = None
+    date_kind: Literal["deadline", "start", "period", "offer", "event"] | None = None
 
 
 class ExtractOut(BaseModel):
@@ -120,8 +127,10 @@ JSON_SCHEMA = {
                 "quote": {"type": "string"},
                 "zone_note": {"type": "string"},
                 "speaker": _NULLABLE,
+                "date_kind": {"anyOf": [{"type": "string", "enum": ["deadline", "start", "period", "offer", "event"]},
+                                        {"type": "null"}]},
             },
-            "required": ["field", "label", "value", "quote", "zone_note", "speaker"],
+            "required": ["field", "label", "value", "quote", "zone_note", "speaker", "date_kind"],
             "additionalProperties": False,
         }},
         "instructions_seen": {"type": "array", "items": {"type": "string"}},
@@ -196,7 +205,8 @@ def extract(source: Source, llm, *, before_call=lambda: None) -> ExtractResult:
         result.candidates = [
             Candidate(field=FieldKind(c.field), label=c.label.strip(), value=c.value,
                       quote=c.quote, source_id=source.id, zone_note=c.zone_note or "not stated",
-                      speaker=c.speaker)
+                      speaker=c.speaker,
+                      date_kind=c.date_kind if c.field == "deadline" else None)
             for c in out.candidates]
         result.instructions_seen = out.instructions_seen
         _requote(source, llm, prompt, result, before_call)

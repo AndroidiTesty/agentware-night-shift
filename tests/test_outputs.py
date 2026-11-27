@@ -43,3 +43,33 @@ def test_disputed_and_questions_list_only_candidates_with_a_value():
     mail = notify_email("owner@example.org", "brief", [], "run2", disputed=[v])
     assert "None" not in mail and "no date" not in mail and "moved again" not in mail
     assert disputed_within([v], date(2026, 11, 28)) == [v]
+
+
+def test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_apart():
+    # Real cases from the live run of 27 Nov: a forecast period, a partner offer, a jam closing.
+    from dataclasses import replace
+    from desk.outputs import due_within, ics_calendar
+    base = draft("2026-12-04", "Valid to December 4, first 500 builders.")
+    recs = [
+        replace(base, record_id="w:deadline:djf-start", label="DJF forecasts period start",
+                value="2026-11-30", date_kind="period"),
+        replace(base, record_id="a:deadline:solari", label="Solari free month", date_kind="offer"),
+        replace(base, record_id="i:deadline:jam", label="jam submission", value="2026-12-03",
+                quote="Submission closes in 2026-12-03T00:00:00Z", date_kind="deadline"),
+        replace(base, record_id="old:deadline:x", label="older record", value="2026-12-02"),  # no kind: deadline
+    ]
+    ics = ics_calendar(recs)
+    assert "jam submission" in ics and "older record" in ics
+    assert "DJF" not in ics and "Solari" not in ics
+    assert [v.label for v in due_within(recs, date(2026, 11, 28))] == ["older record", "jam submission"]
+    brief = brief_markdown("run2", recs, [], [], [])
+    verified, other = brief.split("## Other dates")[0], brief.split("## Other dates")[1].split("## Changes")[0]
+    assert "jam submission" in verified and "DJF" not in verified and "Solari" not in verified
+    assert "| period | DJF forecasts period start |" in other and "| offer | Solari free month |" in other
+
+
+def test_a_new_date_kind_is_a_new_version():
+    from dataclasses import replace
+    old = draft("2026-11-12", "Forecasts period: 12th November 2026")
+    assert not replace(old, date_kind="period").same_fact(old)
+    assert replace(old, date_kind=None).same_fact(old)

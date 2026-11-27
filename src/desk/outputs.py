@@ -62,7 +62,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    skipped: list[tuple[str, str]], notes: list[str]) -> str:
     out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. Every line below is a library record "
            "with a quote checked word for word against its source.", ""]
-    ver = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
+    verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
+    ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
+    other = [v for v in verified if v.field is FieldKind.DEADLINE and not v.is_deadline]
     out += ["## Verified", ""]
     if ver:
         out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
@@ -73,6 +75,12 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    if other:
+        out += ["", "## Other dates (verified; starts, periods, offers, events: not deadlines, not in the calendar)", "",
+                "| Kind | What | Value | Source | Quote |", "|---|---|---|---|---|"]
+        for v in other:
+            out.append(f"| {v.date_kind} | {_q(v.label, 60)} | {v.value or 'not stated precisely'} | "
+                       f"{v.source_id} | \"{_q(v.quote)}\" |")
     noted = [(v, a) for v in sorted(latest, key=_sort_key) for a in _notes(v)]
     if noted:
         out += ["", "Notes beside these records (said without a value, so they start no dispute):", ""]
@@ -148,7 +156,7 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> 
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Night Shift//Deadline Desk//EN",
              "CALSCALE:GREGORIAN"]
     for v in sorted(latest, key=_sort_key):
-        if v.status is not RecordStatus.VERIFIED:
+        if v.status is not RecordStatus.VERIFIED or not v.is_deadline:
             continue
         w = _when(v)
         if w is None:
@@ -193,7 +201,7 @@ def due_within(latest: list[RecordVersion], today: date, days: int = 14) -> list
     """Verified deadlines from today up to ``days`` ahead, soonest first."""
     out = []
     for v in latest:
-        if v.status is not RecordStatus.VERIFIED:
+        if v.status is not RecordStatus.VERIFIED or not v.is_deadline:
             continue
         w = _when(v)
         if w is None:
@@ -218,7 +226,7 @@ def disputed_within(latest: list[RecordVersion], today: date, days: int = 14) ->
     must hear about these too, because the earliest candidate may be the real one."""
     out = []
     for v in latest:
-        if v.status is not RecordStatus.DISPUTED or v.field is not FieldKind.DEADLINE:
+        if v.status is not RecordStatus.DISPUTED or not v.is_deadline:
             continue
         dates = [d for d in (_alt_date(a.value) for a in _options(v)) if d is not None]
         if any(0 <= (d - today).days <= days for d in dates):
