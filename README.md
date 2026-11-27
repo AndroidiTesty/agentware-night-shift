@@ -46,7 +46,7 @@ What is recorded in this demo and what is not:
 
 ## A real run
 
-[examples/](examples/README.md) is one live run over six real public pages with deadlines from December 2026 to March 2027: this hackathon's brief, the ECMWF AI Weather Quest, the itch.io jam listing, an ESA contest, a NeurIPS competition and a Devpost hackathon (Sonnet 5.5, 32 seconds, $0.1370). Three pages loaded and three were refused by the agent's own rules (robots.txt, a redirect to another host, HTTP 403). All 12 verified values match the pages; the write-up lists what was missed and what went wrong. Play it back with no key and no network: `desk replay examples/real_run/traces/20261127T195623Z-b0aa.jsonl --no-monitor`.
+[examples/](examples/README.md) holds two live runs over six real public pages with deadlines from December 2026 to March 2027: this hackathon's brief, the ECMWF AI Weather Quest, the itch.io jam listing, an ESA contest, a NeurIPS competition and a Devpost hackathon (Sonnet 5.5; $0.1370 and $0.1789). Run 1 read 3 pages, and its review led to four fixes (requote, date kinds, robots.txt redirect, note subject). Run 2 read 4 pages, and all 26 records it wrote match the pages. The write-up says what still goes wrong, including stale run-1 records that a re-used output folder keeps in the brief and the calendar. Play them back with no key and no network: `desk replay examples/real_run/traces/20261127T201041Z-1d85.jsonl --no-monitor`.
 
 ## Optional
 
