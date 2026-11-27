@@ -33,6 +33,13 @@ def _q(s: str, n: int = 160) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+def _day(value: str | None) -> str | None:
+    """A date value compared by its day (``2027-03-03T23:59`` -> ``2027-03-03``); text as is."""
+    if value and len(value) >= 10 and value[4] == "-" and value[7] == "-":
+        return value[:10]
+    return value
+
+
 def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
                    skipped: list[tuple[str, str]], notes: list[str]) -> str:
@@ -50,7 +57,23 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     else:
         out.append("Nothing verified yet.")
     out += ["", "## Changes in this run", ""]
-    real = [(o, n) for o, n in changes if o is not None]
+    # A change is a different quote or a different status. The same words from the
+    # source with the model's value phrased again are not news for the owner.
+    # Several versions of one record in one run (written, then disputed) collapse
+    # into one line: the state before this run against the state after it.
+    first: dict[str, tuple] = {}
+    for o, n in changes:
+        if o is None:
+            continue
+        start = first[n.record_id][0] if n.record_id in first else o
+        first[n.record_id] = (start, n)
+    now = {v.record_id: v for v in latest}
+    real = []
+    for o, n in first.values():
+        n = now.get(n.record_id, n)  # what the library holds at the end of the run
+        is_date = _day(o.value) != o.value or _day(n.value) != n.value
+        if o.quote != n.quote or o.status is not n.status or (is_date and _day(o.value) != _day(n.value)):
+            real.append((o, n))
     if real:
         for old, new in real:
             out.append(f"- {new.record_id}: {old.value} -> {new.value} ({new.status.value}), "
