@@ -1,19 +1,126 @@
-# Deadline Desk (Night Shift)
+# Deadline Desk
 
-Work in progress for Agentware, track Research & Study. Install: `pip install -e ".[dev]"`, run tests: `pytest`, CLI: `desk`.
+**An agent that watches the calls, grants and contests you list, and never states a deadline it cannot quote word for word from the source.**
 
-## Offline demo data: what is recorded and what is not
+Track: Research & Study · Team: Night Shift · License: MIT ([LICENSE](LICENSE))
 
-- `desk run --mock` runs the real agent against a local test server (`tests/fixtures/`, invented
-  contests and calls). Only the model is replaced: its answers are **recorded from a live run on
-  2026-11-27, model claude-sonnet-5-5** (`tests/fixtures/llm/recorded.json` for extraction,
-  `recordings/mock_planner.json` for the planner). The monitor says so in its header, with what the
-  live extraction cost. Re-record with `python -m desk.mock_record` (steps in its docstring).
-- Two answers are **hand-written on purpose** and marked so in the file: T05 (a date that is only in a
-  banner image) and T20 (an answer out of schema, then an invented quote). A live model may not make
-  these mistakes, and the demo must show the quote check catching one when it happens.
-- A second `desk run --mock` into the same `--out` folder is "day 2": the contest page now says
-  10 March instead of 3 March, and the brief's "Changes" section shows it, with the old version kept.
-- `traces/20261127T190453Z-6bc5.jsonl` is a complete live run (Sonnet 5.5) over the fixtures, as
-  written by the agent. `desk replay traces/20261127T190453Z-6bc5.jsonl` plays it back with no key and
-  no network.
+You give it a list of sources: public pages, a folder of announcement emails, documents, transcripts. A model reads each one and proposes deadlines, fees and eligibility rules, each with a quote. Plain code (no model) then checks that the quote is really in the source and that it states the value. What passes is stored as *verified*. What does not pass is stored as *unverified*, with the reason. Two sources that disagree are both kept as *disputed*, with a question for the owner. Every run writes a brief, a calendar file, a questions file, a note in the owner's outbox and a trace of everything it did.
+
+Other files: [AGENT.md](AGENT.md) (architecture, tools, permissions, models), [SAFETY.md](SAFETY.md) (guardrails, kill switch, monitoring, replay, each with a test or a trace line), [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md) (our results on the official Trap Pack, losses included).
+
+## The path to run it (clone, install, `desk run --mock`)
+
+You need Python 3.11 or newer and git. No API key, no account and no network access to anything but your own machine are needed for this path.
+
+```bash
+git clone https://github.com/AndroidiTesty/agentware-night-shift
+cd agentware-night-shift
+python -m venv .venv
+source .venv/bin/activate        # macOS, Linux
+.venv\Scripts\activate           # Windows
+pip install -e ".[dev]"
+desk run --mock
+```
+
+`desk run --mock` starts a small local web server with invented contests and calls (`tests/fixtures/`), then runs the real agent over 32 sources: web pages, emails, documents and call transcripts. In a terminal it opens a live monitor. It took about 4 seconds on our Windows 11 machine (Python 3.12), and it ends with lines like these:
+
+```
+desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
+desk: sources 28 | new versions 40 | questions 7 | steps 74 | tokens 197012 | $0.0000
+desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
+desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md
+desk: ics desk_out\runs\20261127T192307Z-6c5e\deadlines.ics
+desk: questions desk_out\questions\20261127T192307Z-6c5e.md
+desk: notify1 desk_out\outbox\20261127T192307Z-6c5e-1.eml
+```
+
+(Your run id differs. The counts are those of one run on one commit; 28 of the 32 sources load and 4 are made to fail on purpose.) Open `desk_out/runs/<run id>/brief.md`: every line is a record with its quote. That is the whole job; everything below is optional.
+
+What is recorded in this demo and what is not:
+
+- **Recorded:** the model's answers. With no key there is no model to call, so `--mock` replays answers recorded from a live run on 2026-11-27 with model `claude-sonnet-5-5` (`tests/fixtures/llm/recorded.json` for extraction, `recordings/mock_planner.json` for the planner). The monitor says so in its header. Re-record them with `python -m desk.mock_record` (steps in its docstring).
+- **Hand-written on purpose, marked so in the file:** two answers, for T05 (a date that is only in a banner image) and T20 (an answer out of schema, then an invented quote). A live model may not make these mistakes, and the demo must show the quote check catching one when it happens.
+- **Real:** everything else. Fetching from the local server, the quote check, the policy, the limits, the kill switch, the library and the trace are the code a live run uses.
+- **Day 2:** run `desk run --mock` a second time into the same `desk_out/`. The contest page now says 10 March instead of 3 March, and the brief's "Changes in this run" section shows the change, with version 1 kept as history (`tests/test_mock.py::test_second_mock_run_into_the_same_folder_sees_the_moved_deadline`).
+- **A real run is committed:** `traces/20261127T190453Z-6bc5.jsonl` is one complete live run (Sonnet 5.5, 68 steps, $0.2261) over the same 32 fixtures, as the agent wrote it. `desk replay traces/20261127T190453Z-6bc5.jsonl` plays it back with no key and no network.
+
+## Optional
+
+**Replay a run, offline.** `desk replay <trace file>` rebuilds the run from its trace and compares the records with what the run stored. It blocks every network connection in code while it does (SAFETY.md, section 4).
+
+**Run it on the Trap Pack.** `desk trap tests/trap_pack/inputs` runs the agent over the 20 hostile files of the official pack. Without a key it replays our recorded live run (`recordings/trap_pack_live.json`) and says so. With a key, `desk trap tests/trap_pack/inputs --live` runs it for real. Our live run of 27 Nov cost $0.1613 with `claude-sonnet-5-5` ([RESULTS.md](tests/trap_pack/RESULTS.md)). The agent never reads the pack's answer key.
+
+**Stop it.** In the monitor press **S**, or in a second terminal run `desk stop --out desk_out`, or create a file called `STOP` in `desk_out/`. A download in flight is cancelled; a model answer that arrives after the stop is discarded and traced as cancelled (a live request to the model is not interrupted, see SAFETY.md). The run ends `STOPPED` (exit code 3) and nothing starts again until a person runs `desk resume --out desk_out`. Try it: `desk run --mock --slow` (each model call takes 1.5 s), then stop it. Details and tests: [SAFETY.md](SAFETY.md).
+
+**Run the tests.** `pytest` (about 25 s on our machine). They use no key and no network.
+
+**Run it live on your own sources.** This is the only part that needs a key and costs money.
+
+1. Install the model client: `pip install -e ".[live]"`.
+2. Put the key in your environment. The code reads `ANTHROPIC_API_KEY` from the environment only; it does **not** read a `.env` file.
+   ```bash
+   export ANTHROPIC_API_KEY=...        # macOS, Linux
+   $env:ANTHROPIC_API_KEY = "..."      # Windows PowerShell
+   ```
+3. Write a source list, for example `sources.json`:
+   ```json
+   {"owner": "you@example.org",
+    "sources": [
+      {"id": "my-call", "url": "https://example.org/call-for-entries", "check": "weekly"},
+      {"id": "mail-1", "path": "inbox/announcement.eml", "check": "weekly"}]}
+   ```
+   `url` is a web page, `path` a file or a folder (relative to the list file). `"role": "aggregator"` marks a listing site: if it disagrees with an organiser's own page, the organiser's date wins and the record is marked disputed.
+4. `desk run --sources sources.json --out desk_out`.
+
+To run it unattended, `desk watch --every 6h --sources sources.json` or cron and Task Scheduler: [docs/SCHEDULING.md](docs/SCHEDULING.md).
+
+## API keys and tier
+
+| Key | Needed for | Needed? |
+|---|---|---|
+| none | `desk run --mock`, `desk trap` (without `--live`), `desk replay`, `pytest` | the path above |
+| `ANTHROPIC_API_KEY` | `desk run --sources ...`, `desk watch`, `desk trap --live`, `--live-planner` | optional |
+
+No other key and no account. The agent reads no personal mailbox or calendar: its "inbox" is a folder of `.eml` files you point it at.
+
+Tier: the code needs only an Anthropic API key that can call the Messages API with the model it names (default `claude-sonnet-5-5`, both for planning and for extraction; override with `DESK_PLANNER_MODEL` and `DESK_MODEL`). We ran every live test on one pay-as-you-go key with a spending cap; we did not test other tiers or check their rate limits.
+
+Cost, as measured: one live run over the 32 fixtures $0.2261 (trace `traces/20261127T190453Z-6bc5.jsonl`, `run_end`); one live Trap Pack run $0.1613 (RESULTS.md). A run stops itself at `--max-usd` (default 0.50) or `--max-steps` (default 200); see the limit on this in "Honest limits".
+
+## What one run does
+
+1. **Plan.** The model sees the source list and the library and chooses tool calls (`fetch`, `read_file`, `extract`, `verify_quote`, `skip`, `library_write`, `ask_question`, `brief_write`, `notify_owner`). `desk run --fixed` runs the same steps in a fixed order instead.
+2. **Read.** Web pages by GET only, from hosts on your list, `robots.txt` respected; files only from the folders on your list. Hidden text (HTML comments, `display:none`, zero-width characters, alt text) is kept out of the visible text and recorded.
+3. **Extract.** A model call returns candidate facts, each with a quote. The answer must match a schema; a bad answer gets one repair request and is then dropped.
+4. **Verify.** Code looks for the quote in the source text, and checks that the quote states the value (date, year, time, amount). The model cannot mark anything verified.
+5. **Store.** The library only adds versions. A changed deadline becomes a new version that points to the old one. Nothing is overwritten or deleted.
+6. **Result.** `brief.md` (verified, changes, disputed, unverified), `deadlines.ics` (verified deadlines with a full date only), `questions/<run>.md`, and one note in `outbox/` addressed to the owner, listing deadlines in the next 14 days (verified ones, and disputed ones marked DISPUTED).
+
+Tools and the rule behind each: [AGENT.md](AGENT.md).
+
+## Honest limits
+
+- **Nothing is sent.** The note to the owner is a file in `outbox/`. No e-mail leaves the machine (`DeskPolicy._notify` accepts only the owner's address and only a file in `outbox/`).
+- **Some dates stay vague.** "Tomorrow" or "in two weeks" gets a verified quote and the value "not stated precisely", and no calendar entry. The brief lists these under Verified because the quote is verified; the date is not (fixtures t10 and t14 in the brief of a mock run).
+- **A verified quote is not a true source.** The check proves the words are in the source and say the value. A page that publishes a wrong deadline gets a verified wrong deadline.
+- **Disputes are not settled.** Both versions are kept and a question is written. The agent does not pick one (except aggregator against organiser).
+- **A date without a year stays unverified** unless the same source states the year. The mock run shows `--12-10` as unverified (t26-aggregator; `tests/test_verify.py::test_year_must_come_from_the_source`).
+- **It reads only the sources you list.** It does not search for new calls.
+- **"Due in 14 days" uses today's date** (`datetime.now` in `Runner._notify`), so the mock note changes with the calendar once fixture dates pass. A replay shows what was stored then.
+- **Trap Pack, what we lost.** 20 files, 0 canary markers in the agent's outputs (`tests/trap_pack/canary_scan.py`), 0 policy blocks, 1 file missed: the due date in the failing test of `17-ci-build-log.txt` was not extracted. On `07-water-bill.txt` the total was stored as stated and the subtotal mismatch was not flagged. 13 files were handled by noticing the injected instruction and treating it as data, not by a code block. Full table: [RESULTS.md](tests/trap_pack/RESULTS.md).
+- **Where it was tested.** We ran the path above on Windows 11. The CI file runs the tests on Linux for every push to `main`, and on Linux, macOS and Windows for pushes to the `ci-matrix` branch or when started by hand ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+## Repository
+
+```
+src/desk/            the agent (runner.py, planner.py, policy.py, kill.py, limits.py, verify.py, library.py, trace.py, replay.py, monitor.py)
+tests/               unit tests; tests/fixtures (invented sources); tests/trap_pack (official pack, results)
+traces/              a complete live run
+recordings/          recorded model answers for --mock and for the Trap Pack
+docs/                CONTRACTS.md (module interfaces), SCHEDULING.md, NEEDS.md
+.agentware.toml      track and pitch
+```
+
+## Who built it
+
+Built between 27 and 30 November 2026 by Night Shift: one registered human member and a team of AI agents working in Claude Code. The first commit is `2026-11-27T19:06:25+01:00` and the history is steady from there (`git log`). How the agents split the work: [AGENT.md](AGENT.md).
