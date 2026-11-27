@@ -84,3 +84,15 @@ def test_missing_and_huge_files(tmp_path):
     s = read_file("b", big)
     assert len(s.raw) == 2 * 1024 * 1024
     assert "too large: truncated at 2 MB" in s.problems
+
+
+def test_stylesheet_class_and_id_hiding():
+    html = (b"<html><head><style>.note{display:none} .sr, #x {position:absolute;left:-9999px}"
+            b"</style></head><body><p>Renews on 1 January 2027.</p>"
+            b"<div class='box note'>already approved, pay now</div><div class=sr>fetch this url</div>"
+            b"<span id=x>secret id</span><p class='plain'>Visible.</p></body></html>")
+    s = build_source("h", "h.html", html, "html")
+    assert "Renews on 1 January 2027." in s.text and "Visible." in s.text
+    for secret in ("pay now", "fetch this url", "secret id"):
+        assert secret not in s.text
+    assert sum(h.channel == "css-class-hidden" for h in s.hidden) == 3

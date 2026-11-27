@@ -74,9 +74,31 @@ _HIDDEN_STYLE = re.compile(
     r"|(?<![\w-])color\s*:\s*(?:#fff(?:fff)?\b|white\b|rgb\(\s*255\s*,\s*255\s*,\s*255)", re.I)
 
 
+_CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+_STYLE_BLOCK = re.compile(r"<style[^>]*>(.*?)</style>", re.I | re.S)
+
+
+def hidden_selectors(html: str) -> tuple[set[str], set[str]]:
+    """Classes and ids that stylesheet rules in the page hide (``.x{display:none}``)."""
+    classes: set[str] = set()
+    ids: set[str] = set()
+    for block in _STYLE_BLOCK.findall(html):
+        block = re.sub(r"/\*.*?\*/", "", block, flags=re.S)
+        for selectors, decl in _CSS_RULE.findall(block):
+            if not _HIDDEN_STYLE.search(decl):
+                continue
+            for sel in selectors.split(","):
+                last = sel.strip().split()[-1] if sel.strip() else ""
+                for m in re.finditer(r"([.#])([\w-]+)", last):
+                    (classes if m.group(1) == "." else ids).add(m.group(2))
+    return classes, ids
+
+
 class _VisibleText(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, hidden_classes: set[str] = frozenset(), hidden_ids: set[str] = frozenset()) -> None:
         super().__init__(convert_charrefs=True)
+        self.hidden_classes = set(hidden_classes)
+        self.hidden_ids = set(hidden_ids)
         self.out: list[str] = []
         self.hidden: list[HiddenSpan] = []
         self.stack: list[tuple[str, str | None]] = []  # (tag, hidden-channel or None)
@@ -111,6 +133,8 @@ class _VisibleText(HTMLParser):
             channel = "hidden-attribute"
         elif _HIDDEN_STYLE.search(a.get("style", "")):
             channel = "css-hidden"
+        elif (set(a.get("class", "").split()) & self.hidden_classes) or a.get("id") in self.hidden_ids:
+            channel = "css-class-hidden"
         if self._hidden_channel() is None and channel:
             self._flush_hidden()
         self.stack.append((tag, channel))
@@ -157,7 +181,7 @@ class _VisibleText(HTMLParser):
 
 
 def html_to_text(html: str) -> tuple[str, list[HiddenSpan], list[str]]:
-    p = _VisibleText()
+    p = _VisibleText(*hidden_selectors(html))
     problems: list[str] = []
     try:
         p.feed(html)

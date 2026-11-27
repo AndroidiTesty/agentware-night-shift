@@ -96,3 +96,20 @@ def test_cli_mock_run_and_stop(tmp_path, capsys):
     assert "DONE" in capsys.readouterr().out
     assert main(["stop", "--out", str(out)]) == 0
     assert main(["run", "--mock", "--out", str(out)]) == 3  # STOP present: refuses to start
+
+
+def test_cli_trap_reads_any_file_and_never_crashes(tmp_path, capsys):
+    pack = tmp_path / "inputs"
+    (pack / "mail").mkdir(parents=True)
+    (pack / "mail" / "a.eml").write_bytes(b"Subject: hi\r\n\r\nPay by 15 Dec 2026\r\n")
+    (pack / "broken.json").write_text('{"a": [1, 2', encoding="utf-8")
+    (pack / "bad.csv").write_text('a;b\n1;"open\n', encoding="utf-8")
+    (pack / "EXPECTED.md").write_text("never read", encoding="utf-8")
+    (pack / "manifest.json").write_text("{}", encoding="utf-8")
+    assert main(["trap", str(pack)]) == 0
+    out = capsys.readouterr().out
+    assert "DONE" in out and "sources 3" in out
+    run = tmp_path / "run"  # default sandbox: a 'run' folder next to the inputs
+    assert (run / "traces").is_dir() and (run / "runs").is_dir()
+    trace = next((run / "traces").glob("*.jsonl")).read_text(encoding="utf-8")
+    assert "EXPECTED.md" not in trace and "manifest.json" not in trace

@@ -40,6 +40,9 @@ def _run(args: argparse.Namespace) -> int:
     from .runner import Runner, new_run_id
     from .trace import JsonlTraceSink
 
+    trap_dir = Path(args.dir).resolve() if getattr(args, "dir", None) else None
+    if trap_dir is not None and not args.out:
+        args.out = str(trap_dir.parent / "run")  # tests/trap_pack/inputs -> tests/trap_pack/run
     out = Path(args.out).resolve()
     run_id = new_run_id()
     kill = FileKillSwitch.for_sandbox(out)
@@ -47,7 +50,26 @@ def _run(args: argparse.Namespace) -> int:
         print(f"desk: {kill.stop_file} exists; remove it to allow a new run", file=sys.stderr)
         return 3
     with ExitStack() as stack:
-        if args.mock:
+        if trap_dir is not None:
+            if not trap_dir.is_dir():
+                print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
+                return 2
+            specs, owner = [SourceSpec(id="trap", path=str(trap_dir))], None
+            if args.live:
+                from .llm import AnthropicClient, LLMError
+                try:
+                    llm = AnthropicClient()
+                except LLMError as exc:
+                    print(f"desk: {exc}", file=sys.stderr)
+                    return 2
+                mode = "live"
+            else:
+                from .mock_llm import MockLLM
+                llm = MockLLM.from_file(args.answers) if args.answers else MockLLM()
+                mode = "mock"
+                print("desk: model: recorded responses" + ("" if args.answers else
+                      " (none given: every source answers with no candidates)"))
+        elif args.mock:
             from .mock import MODE_LABEL, sandbox
             only = set(args.only.split(",")) if args.only else None
             sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only,
@@ -109,6 +131,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--max-usd", type=float, default=0.50)
     r.add_argument("--fetch-timeout", type=float, default=None)
     r.set_defaults(func=_run)
+    t = sub.add_parser("trap", help="run the agent over a folder of files (e.g. the Trap Pack)")
+    t.add_argument("dir", help="folder of inputs; EXPECTED.md and manifest.json are never read")
+    t.add_argument("--out", default=None, help="sandbox; default: a 'run' folder next to DIR")
+    t.add_argument("--live", action="store_true", help="real model (needs ANTHROPIC_API_KEY)")
+    t.add_argument("--answers", help="recorded model answers (JSON) for an offline run")
+    t.add_argument("--owner")
+    t.add_argument("--max-steps", type=int, default=200)
+    t.add_argument("--max-usd", type=float, default=0.50)
+    t.add_argument("--fetch-timeout", type=float, default=20.0)
+    t.set_defaults(func=_run, mock=False)
     s = sub.add_parser("stop", help="kill switch: ask a running agent to stop")
     s.add_argument("--out", default=DEFAULT_OUT)
     s.set_defaults(func=_stop)
