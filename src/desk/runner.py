@@ -387,17 +387,17 @@ class Runner:
 
     def _notify(self, to: str, subject: str) -> dict[str, Any]:
         """Owner-only note in the sandbox outbox listing deadlines due soon (T25)."""
+        path = self.out_dir / "outbox" / f"{self.run_id}-{len(self.outbox) + 1}.eml"
+        d = self.policy.check(Action.NOTIFY, to, requested_by="runner", path=str(path))
+        if not d.allowed:
+            self.emit(te.policy(self.run_id, d))
+            return {"sent": False, "blocked": True, "reason": d.reason}
         latest = [r.latest for r in self.library.records()]
         today = datetime.now(timezone.utc).date()
         due = outputs.due_within(latest, today, days=14)
         if not due:
             self.emit(te.decided(self.run_id, "skip", "notify · nothing due in the next 14 days"))
             return {"sent": False, "reason": "nothing due in the next 14 days"}
-        path = self.out_dir / "outbox" / f"{self.run_id}-{len(self.outbox) + 1}.eml"
-        d = self.policy.check(Action.NOTIFY, to, requested_by="runner", path=str(path))
-        if not d.allowed:
-            self.emit(te.policy(self.run_id, d))
-            return {"sent": False, "blocked": True, "reason": d.reason}
         call = self.emit(te.called(self.run_id, "notify", f"notify · {to} · {len(due)} deadline(s)",
                                    path=str(path)))
         path.parent.mkdir(parents=True, exist_ok=True)
