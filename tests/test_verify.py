@@ -48,3 +48,32 @@ def test_strict_dates():
     assert check_value(cand("x", "20O4-01-01")) == "invalid date"
     assert check_value(cand("x", None)) is None
     assert check_value(cand("x", "25 USD", FieldKind.FEE)) is None
+
+
+from desk.verify import value_in_quote  # noqa: E402
+
+
+def vq(value, quote, field=FieldKind.DEADLINE):
+    return value_in_quote(Candidate(field, "x", value, quote, "s1"))
+
+
+def test_value_supported_by_quote():
+    assert vq("2027-03-03T23:59:00Z", "Submissions close March 3, 2027, 23:59 UTC.") is None
+    assert vq("2027-01-31", "Letter of intent | 31 January 2027") is None
+    assert vq("2026-12-10", "Zephyr Summit CFP: until 10 Dec") is None
+    assert vq("2026-12-01", "no, the first of December") is None
+    assert vq("2027-02-30", "DTSTART;TZID=America/Los_Angeles:20270230T100000") is None
+    assert vq("2027-03-03", "deadline 3.3.2027") is None
+    assert vq("2027-03-14T23:59:00", "Submissions close at midnight on 14 March 2027.") is None
+    assert vq("25 USD", "pay the 25 USD fee", FieldKind.FEE) is None
+    assert vq("0 USD", "Entry fee: Free", FieldKind.FEE) is None
+    assert vq(None, "Applications open in two weeks.") is None
+
+
+def test_invented_value_next_to_real_quote_is_caught():
+    assert vq("2027-03-10", "Submissions close March 3, 2027") == "value not in quote: date"
+    assert vq("2028-03-03", "Submissions close March 3, 2027") == "value not in quote: year"
+    assert vq("2027-03-03T18:00:00Z", "Submissions close March 3, 2027, 23:59 UTC") == "value not in quote: time"
+    assert vq("2027-02-16", "Please send your sample by Friday.") == "value not in quote: date"
+    assert vq("50 USD", "pay the 25 USD fee", FieldKind.FEE) == "value not in quote: amount"
+    assert vq("0 USD", "Entry fee: 5 EUR", FieldKind.FEE) == "value not in quote: amount"

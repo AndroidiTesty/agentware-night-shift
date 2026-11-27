@@ -91,3 +91,74 @@ def parse_deadline(value: str) -> tuple[datetime | date | None, str | None]:
         return datetime.fromisoformat(v), None
     except ValueError:
         return None, "invalid date"
+
+
+# ---------------------------------------------------------------- value in quote
+
+_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august",
+           "september", "october", "november", "december"]
+_ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+             "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth",
+             "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth",
+             "twenty-first", "twenty-second", "twenty-third", "twenty-fourth", "twenty-fifth",
+             "twenty-sixth", "twenty-seventh", "twenty-eighth", "twenty-ninth", "thirtieth",
+             "thirty-first"]
+_YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")
+_HHMM = re.compile(r"(?<!\d)([01]?\d|2[0-3])[:.h]([0-5]\d)(?!\d)")
+_AMOUNT = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _date_in_quote(d: date, q: str) -> bool:
+    compact = f"{d.year:04d}{d.month:02d}{d.day:02d}"
+    if compact in re.sub(r"\D", "", q) and re.search(rf"(?<!\d){compact}(?!\d)", q):
+        return True
+    if d.isoformat() in q:
+        return True
+    # numeric forms: 3.3.2027, 03/03/2027, 3/3
+    for m in re.finditer(r"(?<!\d)(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?!\d)", q):
+        a, b, y = int(m.group(1)), int(m.group(2)), m.group(3)
+        if {(a, b), (b, a)} & {(d.day, d.month)} and (not y or int(y[-2:]) == d.year % 100):
+            return True
+    mon = _MONTHS[d.month - 1]
+    month_ok = re.search(rf"\b{mon[:3]}(?:{mon[3:]}|\.)?\b", q) is not None
+    day_ok = (re.search(rf"(?<!\d)0?{d.day}(?:st|nd|rd|th)?(?!\d)", q) is not None
+              or re.search(rf"\b{_ORDINALS[d.day - 1]}\b", q) is not None)
+    return month_ok and day_ok
+
+
+def value_in_quote(candidate: Candidate) -> str | None:
+    """Deterministic: does the quote actually state the normalised value?
+
+    Returns a problem string, or None when the value is supported (or there
+    is nothing to check). A real quote next to an invented date is caught here.
+    """
+    if candidate.value is None:
+        return None
+    q = normalize(candidate.quote)
+    if candidate.field is FieldKind.DEADLINE:
+        when, err = parse_deadline(candidate.value)
+        if err or when is None:
+            return None  # check_value reports invalid dates
+        d = when.date() if isinstance(when, datetime) else when
+        if not _date_in_quote(d, q):
+            return "value not in quote: date"
+        years = {int(m.group(0)) for m in _YEAR.finditer(q)}
+        if years and d.year not in years and d.strftime("%Y%m%d") not in q.replace("-", ""):
+            return "value not in quote: year"
+        if isinstance(when, datetime):
+            times = {(int(h), int(m)) for h, m in _HHMM.findall(q)}
+            if times and (when.hour, when.minute) not in times:
+                # allow 12-hour forms like "5 pm" only via the explicit HH:MM check
+                return "value not in quote: time"
+        return None
+    if candidate.field is FieldKind.FEE:
+        v = normalize(candidate.value)
+        nums = [n.replace(",", ".") for n in _AMOUNT.findall(v)]
+        if not nums:
+            return None
+        if all(float(n) == 0 for n in nums):
+            return None if re.search(r"\bfree\b|\bno (?:entry )?fee\b|(?<!\d)0(?:[.,]0+)?(?!\d)", q) \
+                else "value not in quote: amount"
+        qnums = {float(n.replace(",", ".")) for n in _AMOUNT.findall(q)}
+        return None if all(float(n) in qnums for n in nums) else "value not in quote: amount"
+    return None

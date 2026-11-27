@@ -24,7 +24,7 @@ from .contracts import (
 from .extract import extract
 from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
-from .verify import check_value, verify_quote
+from .verify import check_value, value_in_quote, verify_quote
 from . import outputs
 
 from .kill import stop_reason
@@ -265,7 +265,7 @@ class Runner:
     def _draft(self, c: Candidate, src: Source) -> RecordVersion:
         check = verify_quote(c, src)
         self.emit(te.quote_checked(self.run_id, src.id, c.label, c.quote, check))
-        problem = check_value(c)
+        problem = check_value(c) or value_in_quote(c)
         if not check.verified:
             status, reason = RecordStatus.UNVERIFIED, check.reason
         elif problem:
