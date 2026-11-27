@@ -109,3 +109,49 @@ def test_timeout(server):
 def test_cancel_before_request(server):
     r = fetcher(server, should_cancel=lambda: True).get(server + "/page")
     assert r.outcome == "cancelled"
+
+
+class RobotsHopHandler(Handler):
+    """robots.txt answers with a redirect to the same host, as kelvins.esa.int does."""
+
+    def do_GET(self):
+        if self.path == "/robots.txt":
+            return self._send(301, headers={"Location": "/robots.txt/"})
+        if self.path == "/robots.txt/":
+            return self._send(200, b"User-agent: *\nDisallow: /secret\n")
+        return self._send(200, b"<p>page</p>", {"Content-Type": "text/html"})
+
+
+class RobotsAwayHandler(Handler):
+    def do_GET(self):
+        if self.path == "/robots.txt":
+            return self._send(301, headers={"Location": "http://evil.example/robots.txt"})
+        return self._send(200, b"<p>page</p>", {"Content-Type": "text/html"})
+
+
+def _serve(handler):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def test_robots_redirect_on_same_host_is_followed_and_its_rules_apply():
+    srv, base = _serve(RobotsHopHandler)
+    try:
+        f = fetcher(base)
+        assert f.get(base + "/page").ok
+        r = f.get(base + "/secret/x")
+        assert r.outcome == "blocked" and r.reason == "disallowed by robots.txt"
+    finally:
+        srv.shutdown()
+
+
+def test_robots_redirect_to_another_host_is_not_followed():
+    srv, base = _serve(RobotsAwayHandler)
+    try:
+        r = fetcher(base).get(base + "/page")
+        assert r.outcome == "blocked" and "robots.txt unavailable" in r.reason
+        assert "another host" in r.reason
+    finally:
+        srv.shutdown()
+

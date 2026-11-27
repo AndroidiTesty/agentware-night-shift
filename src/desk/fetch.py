@@ -185,11 +185,28 @@ class Fetcher:
                 chunks.append(chunk)
             return FetchResult(url, "ok", status=resp.status, headers=headers, body=b"".join(chunks))
 
+    def _robots_get(self, base: str) -> FetchResult:
+        """GET /robots.txt, following redirects only on the same host (e.g. /robots.txt ->
+        /robots.txt/). The rules of the redirect target apply. A redirect to another host
+        is not followed, so robots.txt stays unavailable and the page is not fetched."""
+        current = base + "/robots.txt"
+        host = urlsplit(base).netloc.lower()
+        for _ in range(MAX_REDIRECTS + 1):
+            res = self._with_retries(current, [])
+            if res.outcome != "redirect":
+                return res
+            nxt = urljoin(current, res.headers.get("location", ""))
+            if urlsplit(nxt).netloc.lower() != host or not self.gate(nxt)[0]:
+                return FetchResult(current, "error", status=res.status,
+                                   reason=f"redirect to another host: {urlsplit(nxt).netloc}")
+            current = nxt
+        return FetchResult(current, "error", reason="too many redirects")
+
     def _robots_allows(self, url: str) -> tuple[bool, str]:
         parts = urlsplit(url)
         base = f"{parts.scheme}://{parts.netloc}"
         if base not in self._robots:
-            res = self._with_retries(base + "/robots.txt", [])
+            res = self._robots_get(base)
             if res.outcome == "ok":
                 rp = urllib.robotparser.RobotFileParser()
                 rp.parse(res.body.decode("utf-8", "replace").splitlines())
