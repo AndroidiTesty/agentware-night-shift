@@ -9,10 +9,11 @@ description = "Deadline Desk (Night Shift, Agentware)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-dependencies = []
+dependencies = ["pydantic>=2.6,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+live = ["anthropic>=2.3"]
 
 [project.scripts]
 desk = "desk.cli:main"
