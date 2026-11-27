@@ -2,18 +2,22 @@
 
 The model output is untrusted: it is parsed as JSON and validated with
 pydantic. An invalid answer gets exactly one repair request; a second invalid
-answer is dropped with an error. Quotes are checked later, in code
-(verify.py), never by the model.
+answer is dropped with an error. Quotes are checked in code (verify.py),
+never by the model. A candidate whose quote is in the source but does not state
+its value (a table row naming the event, the date on another line) gets one
+request for a better quote from the same source; the new quote is kept only if
+it passes the same deterministic checks.
 """
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .contracts import Candidate, FieldKind, LLMRequest, LLMResponse, Source
+from .verify import check_value, value_in_quote, verify_quote, year_problem
 
 MAX_PROMPT_CHARS = 60_000
 
@@ -54,6 +58,37 @@ If the source states nothing relevant, return an empty list."""
 REPAIR = """Your previous answer did not match the required JSON schema:
 {error}
 Answer again with only JSON that matches the schema. Same source, same rules."""
+
+
+REQUOTE = """Code checked your quotes. These quotes are in the source, but they do not
+state the value you gave, so they could not be verified (for example a table row
+that names the event while the date stands on another line):
+{items}
+For each one, find in the same source one passage that states the value itself
+(the date or the amount) for the same thing, copied character by character, 3 to
+40 words. Do not change the value. If no passage in the source states it, return
+null for that index. Code checks every new quote again; nothing passes on your word."""
+
+REQUOTE_SCHEMA = {
+    "type": "object",
+    "properties": {"requotes": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"index": {"type": "integer"}, "quote": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+        "required": ["index", "quote"], "additionalProperties": False}}},
+    "required": ["requotes"],
+    "additionalProperties": False,
+}
+
+
+class RequoteItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    index: int
+    quote: str | None = Field(default=None, max_length=600)
+
+
+class RequoteOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requotes: list[RequoteItem] = Field(max_length=50)
 
 
 class CandidateOut(BaseModel):
@@ -103,6 +138,8 @@ class ExtractResult:
     calls: list[tuple[LLMRequest, LLMResponse]] = field(default_factory=list)
     error: str | None = None
     truncated: bool = False
+    # (label, old quote, new quote or None, accepted) for each candidate sent back for a quote
+    requoted: list[tuple[str, str, str | None, bool]] = field(default_factory=list)
 
 
 def build_prompt(source: Source) -> tuple[str, bool]:
@@ -162,5 +199,56 @@ def extract(source: Source, llm, *, before_call=lambda: None) -> ExtractResult:
                       speaker=c.speaker)
             for c in out.candidates]
         result.instructions_seen = out.instructions_seen
+        _requote(source, llm, prompt, result, before_call)
         return result
     return result
+
+
+def parse_requote(text: str) -> RequoteOut:
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.strip("`")
+        t = t[t.find("{"):]
+    return RequoteOut.model_validate(json.loads(t))
+
+
+def _passes(c: Candidate, source: Source) -> bool:
+    """The same deterministic checks the runner applies before a record is verified."""
+    return verify_quote(c, source).verified and not (
+        year_problem(c, source) or check_value(c) or value_in_quote(c))
+
+
+def _requote(source: Source, llm, prompt: str, result: ExtractResult, before_call) -> None:
+    """One request for better quotes, only for candidates whose quote is in the source but
+    does not state their value. A new quote replaces the old one only when it passes the
+    deterministic checks; otherwise the candidate keeps its first quote (and stays
+    unverified). The value and label never change here."""
+    todo = [i for i, c in enumerate(result.candidates)
+            if c.value is not None and verify_quote(c, source).verified
+            and (value_in_quote(c) or "").startswith("value not in quote")]
+    if not todo:
+        return
+    items = "\n".join(f"{i}. {result.candidates[i].field.value} \"{result.candidates[i].label}\", "
+                      f"value {result.candidates[i].value}, quote \"{result.candidates[i].quote}\""
+                      for i in todo)
+    request = LLMRequest(purpose="requote", system=SYSTEM,
+                         prompt=prompt + "\n\n" + REQUOTE.format(items=items),
+                         source_id=source.id, attempt=1, json_schema=REQUOTE_SCHEMA)
+    before_call()
+    response = llm.complete(request)
+    result.calls.append((request, response))
+    out = RequoteOut(requotes=[])
+    if response.stop_reason != "refusal":
+        try:
+            out = parse_requote(response.text)
+        except (ValueError, ValidationError):
+            pass  # a bad answer changes nothing: the first quotes stay
+    answers = {r.index: r.quote for r in out.requotes if r.index in todo}
+    for i in todo:
+        old = result.candidates[i]
+        q = answers.get(i)
+        new = replace(old, quote=q) if q else None
+        ok = new is not None and _passes(new, source)
+        if ok:
+            result.candidates[i] = new
+        result.requoted.append((old.label, old.quote, q, ok))

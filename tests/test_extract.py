@@ -103,3 +103,58 @@ def test_live_client_reads_env_file_from_working_folder(tmp_path, monkeypatch):
     import os
     assert os.environ.get("ANTHROPIC_API_KEY") == "sk-test-from-env-file"
     monkeypatch.delenv("ANTHROPIC_API_KEY")
+
+
+# ---------------------------------------------------------------- requote (real case: Agentware brief, 30 Nov)
+
+BRIEF = ("Timeline (all times UTC, 2026)\nNov 27, 18:00\nKickoff.\nNov 30, 18:00\n"
+         "Code freeze. Submissions due.\n\nWhere do we submit?\nOn the submission form. "
+         "Submissions are due at code freeze, November 30 at 18:00 UTC.")
+TABLE_ROW = json.dumps({"candidates": [{"field": "deadline", "label": "submission deadline",
+                                        "value": "2026-11-30T18:00:00+00:00",
+                                        "quote": "Code freeze. Submissions due.",
+                                        "zone_note": "UTC stated", "speaker": None}],
+                        "instructions_seen": []})
+
+
+def _requote_llm(quote):
+    return RecordedClient(responses=[
+        {"purpose": "extract", "source_id": "s1", "text": TABLE_ROW},
+        {"purpose": "requote", "source_id": "s1", "text": json.dumps({"requotes": [{"index": 0, "quote": quote}]})}])
+
+
+def test_table_row_without_date_is_requoted_with_the_sentence_that_states_it():
+    from desk.verify import value_in_quote, verify_quote
+    llm = _requote_llm("Submissions are due at code freeze, November 30 at 18:00 UTC.")
+    r = extract(src(BRIEF), llm)
+    c = r.candidates[0]
+    assert [q.purpose for q in llm.calls] == ["extract", "requote"]
+    assert "Code freeze. Submissions due." in llm.calls[1].prompt  # the model sees what failed
+    assert c.quote == "Submissions are due at code freeze, November 30 at 18:00 UTC."
+    assert c.value == "2026-11-30T18:00:00+00:00" and c.label == "submission deadline"
+    assert verify_quote(c, src(BRIEF)).verified and value_in_quote(c) is None
+    assert r.requoted == [("submission deadline", "Code freeze. Submissions due.", c.quote, True)]
+
+
+@pytest.mark.parametrize("quote", [
+    "Submissions are due at code freeze, November 29 at 18:00 UTC.",  # not in the source
+    "Kickoff.",                                                       # in the source, no date
+    None])                                                            # model found nothing
+def test_requote_that_fails_the_check_keeps_the_first_quote(quote):
+    r = extract(src(BRIEF), _requote_llm(quote))
+    assert r.candidates[0].quote == "Code freeze. Submissions due."
+    assert r.requoted[0][3] is False
+
+
+def test_no_requote_call_when_quotes_state_their_values():
+    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": GOOD}])
+    r = extract(src(), llm)
+    assert len(llm.calls) == 1 and r.requoted == []
+
+
+def test_bad_requote_answer_changes_nothing():
+    llm = RecordedClient(responses=[
+        {"purpose": "extract", "source_id": "s1", "text": TABLE_ROW},
+        {"purpose": "requote", "source_id": "s1", "text": "not json"}])
+    r = extract(src(BRIEF), llm)
+    assert r.error is None and r.candidates[0].quote == "Code freeze. Submissions due."

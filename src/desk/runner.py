@@ -285,6 +285,10 @@ class Runner:
             self.emit(te.decided(self.run_id, "injection_suspected",
                                  f"{src.id} · instruction in source, not followed", src.id,
                                  excerpt=instr, channel="model-reported"))
+        for label, old, new, ok in res.requoted:
+            self.emit(te.decided(self.run_id, "requote",
+                                 f"{src.id} · {label} · new quote {'passes the check' if ok else 'rejected, first quote kept'}",
+                                 src.id, label=label, old_quote=old, new_quote=new, accepted=ok))
         if res.error:
             self.skipped.append((src.id, f"extract failed: {res.error}"))
             self.emit(te.decided(self.run_id, "skip", f"{src.id} · extract dropped · {res.error}",
