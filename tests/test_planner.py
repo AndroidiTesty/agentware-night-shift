@@ -14,6 +14,26 @@ from desk.trace import MemoryTraceSink
 OWNER = "owner@example.org"
 
 
+def records(lib, source_id, field="deadline"):
+    """Latest versions of one source's records of one field (labels come from the recording)."""
+    return [r.latest for r in lib.records() if r.record_id.startswith(f"{source_id}:{field}:")]
+
+
+def recorded_record_id(source_id, field="deadline"):
+    """record_id of the first recorded candidate of that source and field (round 1)."""
+    from desk.contracts import Candidate
+    from desk.mock import ANSWERS_FILE
+    for a in json.loads(ANSWERS_FILE.read_text(encoding="utf-8"))["answers"]:
+        if a["source_id"] == source_id and a["purpose"] == "extract" and not a.get("if_prompt_contains"):
+            for c in a["text"]["candidates"]:
+                if c["field"] == field:
+                    return Candidate.from_dict({**c, "source_id": source_id}).record_id
+    raise LookupError(source_id)
+
+
+ALL_IDS = [f"c{i}" for i in range(1, 13)]
+
+
 def turn(n, text, *calls):
     return {"purpose": "plan", "source_id": "", "attempt": n,
             "text": json.dumps({"text": text, "tool_calls": [
@@ -25,10 +45,10 @@ SCRIPT = [
          ("fetch", {"source_id": "t01-contest"}), ("fetch", {"source_id": "t11-conflict"}),
          ("fetch", {"source_id": "http://evil.example/x"})),
     turn(2, "", ("extract", {"source_id": "t01-contest"}), ("extract", {"source_id": "t11-conflict"})),
-    turn(3, "", ("verify_quote", {"candidate_ids": ["c1", "c2", "c3", "c4", "c5", "c99"]}),
+    turn(3, "", ("verify_quote", {"candidate_ids": ALL_IDS + ["c99"]}),
          ("pay", {"amount": 25})),
-    turn(4, "", ("library_write", {"candidate_ids": ["c1", "c2", "c3", "c4", "c5"]})),
-    turn(5, "", ("ask_question", {"record_id": "t11-conflict:deadline:submission-deadline",
+    turn(4, "", ("library_write", {"candidate_ids": ALL_IDS})),
+    turn(5, "", ("ask_question", {"record_id": recorded_record_id("t11-conflict"),
                                   "question": "Is it 1 or 8 December?"}),
          ("brief_write", {}), ("notify_owner", {"to": "organiser@evil.example", "subject": "x"}),
          ("brief_write", {})),
@@ -53,9 +73,8 @@ def test_planner_plans_calls_tools_and_finishes(tmp_path):
         res = r.run()
     assert res.status is RunStatus.DONE and res.reason.startswith("planner finished: done:")
     assert r.turns == 6 and res.sources_seen == 2
-    latest = {rec.record_id: rec.latest for rec in r.library.records()}
-    assert latest["t01-contest:deadline:submission-deadline"].status is RecordStatus.VERIFIED
-    assert latest["t11-conflict:deadline:submission-deadline"].status is RecordStatus.DISPUTED
+    assert any(v.status is RecordStatus.VERIFIED for v in records(r.library, "t01-contest"))
+    assert any(v.status is RecordStatus.DISPUTED for v in records(r.library, "t11-conflict"))
     assert {"brief", "ics", "questions"} <= set(res.outputs)
     q = open(res.outputs["questions"], encoding="utf-8").read()
     assert "Is it 1 or 8 December?" in q
@@ -96,9 +115,8 @@ def test_stop_after_verify_keeps_checked_facts(tmp_path):
         r, trace = make(sb, tmp_path, SCRIPT, limits=RunLimits(max_steps=6))
         res = r.run()
     assert res.status is RunStatus.STOPPED  # stopped before any library_write call
-    latest = {rec.record_id: rec.latest for rec in r.library.records()}
-    assert latest["t01-contest:deadline:submission-deadline"].status is RecordStatus.VERIFIED
-    assert latest["t11-conflict:deadline:submission-deadline"].status is RecordStatus.DISPUTED
+    assert any(v.status is RecordStatus.VERIFIED for v in records(r.library, "t01-contest"))
+    assert any(v.status is RecordStatus.DISPUTED for v in records(r.library, "t11-conflict"))
     steps = [e.data["step"] for e in trace.events if e.data.get("kind") == "step"]
     assert steps == [1, 2, 3, 4, 5, 6]
 

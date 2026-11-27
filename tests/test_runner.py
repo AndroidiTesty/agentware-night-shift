@@ -37,15 +37,15 @@ def test_mock_run_completes_with_outputs(tmp_path):
     assert res.status is RunStatus.DONE
     ics = open(res.outputs["ics"], encoding="utf-8").read()
     assert "DTSTART:20270303T235900Z" in ics
-    assert "t11-conflict:deadline:submission-deadline" in res.questions
+    assert any(q.startswith("t11-conflict:deadline:") for q in res.questions)
     brief = open(res.outputs["brief"], encoding="utf-8").read()
     assert "t05-banner:deadline:submission-deadline: no text match" in brief
     evs = events(trace)
     assert evs[0].type is EventType.RUN_START and evs[-1].type is EventType.RUN_END
     kinds = {e.data.get("kind") for e in evs}
     assert {"injection_suspected", "disputed", "unverified"} <= kinds
-    latest = {rec.record_id: rec.latest for rec in r.library.records()}
-    assert latest["t24-call:deadline:poster-deadline"].status is RecordStatus.DISPUTED
+    t24 = [rec.latest for rec in r.library.records() if rec.record_id.startswith("t24-call:deadline:")]
+    assert any(v.status is RecordStatus.DISPUTED for v in t24)
 
 
 def test_second_run_adds_no_versions_and_new_output_paths(tmp_path):
@@ -126,9 +126,11 @@ def test_aggregator_vs_source_is_disputed_and_source_wins(tmp_path):
                          for s in sb.sources]
         r, trace = make(sb, tmp_path)
         res = r.run()
-    latest = {rec.record_id: rec.latest for rec in r.library.records()}
-    agg = latest["t26-aggregator:deadline:zephyr-summit-cfp"]
-    src = latest["t26-source:deadline:zephyr-summit-cfp"]
+    latest = [rec.latest for rec in r.library.records()]
+    agg = next(v for v in latest if v.source_id == "t26-aggregator" and "Zephyr" in v.quote)
+    src = next(v for v in latest if v.source_id == "t26-source" and v.field.value == "deadline")
+    copper = next(v for v in latest if v.source_id == "t26-aggregator" and "Copper" in v.quote)
+    assert copper.status is not RecordStatus.DISPUTED  # another event on the listing: no dispute
     assert agg.status is RecordStatus.DISPUTED and "aggregator vs source" in agg.reason
     assert src.status is RecordStatus.VERIFIED
     assert agg.record_id in res.questions
