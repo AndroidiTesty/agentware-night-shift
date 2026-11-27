@@ -111,7 +111,8 @@ class RecordingLLM:
         self.name = f"recording:{getattr(inner, 'name', 'llm')}"
         self.answers: list[dict[str, Any]] = []
         self._lock = threading.Lock()
-        self.model = ""
+        # known before the first call, so the run_start trace line can name the model
+        self.model = getattr(inner, "model", "") or ""
 
     def complete(self, request: LLMRequest) -> LLMResponse:
         resp = self.inner.complete(request)

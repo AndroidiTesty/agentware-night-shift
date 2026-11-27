@@ -127,6 +127,14 @@ def test_recording_llm_writes_a_file_mock_can_replay(tmp_path):
     assert again.text == first.text and again.recorded
 
 
+def test_recording_llm_names_the_inner_model_before_the_first_call():
+    class Inner:
+        model = "claude-sonnet-5-5"
+        def complete(self, request):
+            raise AssertionError("not called")
+    assert RecordingLLM(Inner()).model == "claude-sonnet-5-5"
+
+
 # ------------------------------------------------------------------ sandbox + fixtures
 
 def test_sandbox_sources_are_local_only():
