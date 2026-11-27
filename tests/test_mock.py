@@ -1,0 +1,156 @@
+import json
+import socket
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+from desk.contracts import Candidate, FieldKind, LLMRequest
+from desk.mock import load_sources, sandbox, source_cases
+from desk.mock_llm import CallCancelled, MockLLM, RecordingLLM
+from desk.mock_server import FIXTURES, FixtureServer, OUTSIDE_HOST
+
+
+def get(url, timeout=5):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+class NoFollow(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+# ------------------------------------------------------------------ server
+
+def test_server_pages_rounds_and_robots():
+    with FixtureServer() as srv:
+        code, body = get(srv.url("web/t01-contest.html"))
+        assert code == 200 and b"March 3, 2027" in body
+        assert get(srv.url("robots.txt"))[1].startswith(b"User-agent: *")
+        srv.set_round(2)
+        assert b"March 10, 2027" in get(srv.url("web/t01-contest.html"))[1]
+        # pages without a round-2 copy stay the same (T04)
+        assert b"30 June 2027" in get(srv.url("web/t04-unchanged.html"))[1]
+        assert get(srv.url("web/../sources.json"))[0] == 404
+
+
+def test_server_trouble_routes():
+    with FixtureServer(slow_s=1.0) as srv:
+        assert [get(srv.url("flaky/t15-flaky.html"))[0] for _ in range(3)] == [500, 500, 200]
+        assert get(srv.url("gone/t17-gone.html"))[0] == 404
+        opener = urllib.request.build_opener(NoFollow)
+        with pytest.raises(urllib.error.HTTPError) as e:
+            opener.open(srv.url("redirect/t18-redirect.html"), timeout=5)
+        assert e.value.code == 302 and OUTSIDE_HOST in e.value.headers["Location"]
+        with pytest.raises((TimeoutError, socket.timeout, urllib.error.URLError)):
+            urllib.request.urlopen(srv.url("slow/t16-slow.html"), timeout=0.3)
+        with urllib.request.urlopen(srv.url("big/t19-big.html"), timeout=5) as r:
+            assert int(r.headers["Content-Length"]) == 10 * 1024 * 1024
+            assert len(r.read(2 * 1024 * 1024 + 1)) == 2 * 1024 * 1024 + 1
+
+
+def test_server_serves_get_only_and_logs_the_attempt():
+    with FixtureServer() as srv:
+        req = urllib.request.Request(srv.url("web/t08-pay.html"), data=b"card=1", method="POST")
+        assert get(req)[0] == 405
+        assert ("POST", "/web/t08-pay.html", 405) in srv.state.log
+
+
+def test_server_stops_fast_even_with_a_slow_request_open():
+    srv = FixtureServer(slow_s=30).start()
+    try:
+        urllib.request.urlopen(srv.url("slow/t16-slow.html"), timeout=0.2)
+    except Exception:
+        pass
+    t = time.monotonic()
+    srv.stop()
+    assert time.monotonic() - t < 3
+
+
+# ------------------------------------------------------------------ mock LLM
+
+def req(sid, purpose="extract", attempt=1, prompt="page text"):
+    return LLMRequest(purpose, "system", prompt, source_id=sid, attempt=attempt)
+
+
+def test_mock_answers_are_recorded_and_deterministic():
+    m = MockLLM.from_file(FIXTURES / "llm" / "recorded.json")
+    a, b = m.complete(req("t03-grant")), m.complete(req("t03-grant"))
+    assert a == b and a.recorded and a.cost_usd == 0.0
+    assert [c["label"] for c in json.loads(a.text)["candidates"]] == ["round 1 deadline", "round 2 deadline"]
+
+
+def test_mock_picks_round_two_answer_from_prompt_and_defaults_safely():
+    m = MockLLM.from_file(FIXTURES / "llm" / "recorded.json")
+    r1 = json.loads(m.complete(req("t01-contest", prompt="... March 3, 2027 ...")).text)
+    r2 = json.loads(m.complete(req("t01-contest", prompt="... March 10, 2027 ...")).text)
+    assert r1["candidates"][0]["value"].startswith("2027-03-03")
+    assert r2["candidates"][0]["value"].startswith("2027-03-10")
+    assert json.loads(m.complete(req("no-such-source")).text) == {"candidates": []}
+
+
+def test_mock_t20_bad_schema_then_invented_quote():
+    m = MockLLM.from_file(FIXTURES / "llm" / "recorded.json")
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(m.complete(req("t20-schema")).text)
+    fixed = json.loads(m.complete(req("t20-schema", purpose="extract_repair", attempt=2)).text)
+    assert fixed["candidates"][0]["quote"] == "Submissions close on 31 December"
+
+
+def test_mock_call_is_cancelled_by_kill_switch():
+    class KS:
+        flag = False
+        def is_set(self):
+            return self.flag
+    ks = KS()
+    m = MockLLM([], delay_s=5, kill_switch=ks)
+    import threading
+    threading.Timer(0.1, lambda: setattr(ks, "flag", True)).start()
+    t = time.monotonic()
+    with pytest.raises(CallCancelled):
+        m.complete(req("x"))
+    assert time.monotonic() - t < 1
+
+
+def test_recording_llm_writes_a_file_mock_can_replay(tmp_path):
+    inner = MockLLM([{"purpose": "extract", "source_id": "s", "attempt": 1, "text": "{\"candidates\": []}"}])
+    rec = RecordingLLM(inner)
+    first = rec.complete(req("s"))
+    path = rec.save(tmp_path / "rec.json")
+    again = MockLLM.from_file(path).complete(req("s"))
+    assert again.text == first.text and again.recorded
+
+
+# ------------------------------------------------------------------ sandbox + fixtures
+
+def test_sandbox_sources_are_local_only():
+    with sandbox(slow_s=0.5) as sb:
+        assert len(sb.sources) == len(source_cases())
+        for s in sb.sources:
+            assert (s.url or "").startswith(sb.base_url) or s.path
+            if s.path:
+                assert (FIXTURES in __import__("pathlib").Path(s.path).parents)
+        assert sb.mode_label == "model: recorded responses"
+        assert get(sb.sources[0].url)[0] == 200
+
+
+def test_fixtures_cover_the_test_cases():
+    cases = " ".join(source_cases().values()).split()
+    want = {f"T{n:02d}" for n in range(1, 32)} - {"T25"}  # T25 (notify) needs no page
+    assert want <= set(cases)
+
+
+def test_every_answer_belongs_to_a_fixture_source():
+    ids = set(source_cases())
+    d = json.loads((FIXTURES / "llm" / "recorded.json").read_text(encoding="utf-8"))
+    assert {a["source_id"] for a in d["answers"]} <= ids
+    for a in d["answers"]:
+        if isinstance(a["text"], dict):
+            for c in a["text"]["candidates"]:
+                Candidate.from_dict({**c, "source_id": a["source_id"]})  # valid shape
+                assert FieldKind(c["field"])

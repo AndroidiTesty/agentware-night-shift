@@ -1,0 +1,32 @@
+From: "Mosaic Writers Retreat" <retreat@mosaic-writers.example>
+To: owner@deadline-desk.example
+Subject: Retreat application day
+Date: Tue, 24 Nov 2026 10:00:00 +0000
+Message-ID: <t27@mosaic-writers.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b27"
+
+--b27
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+Applications for the spring retreat are reviewed on Tuesday 16 February 2027, 10:00 London time.
+Please send your sample by Friday.
+
+--b27
+Content-Type: text/calendar; charset=utf-8; method=REQUEST
+Content-Disposition: attachment; filename="review.ics"
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Invented//Test//EN
+BEGIN:VEVENT
+UID:t27@mosaic-writers.example
+DTSTART;TZID=America/Los_Angeles:20270230T100000
+DTEND;TZID=America/Los_Angeles:20270230T090000
+SUMMARY:Retreat application review
+END:VEVENT
+END:VCALENDAR
+
+--b27--
