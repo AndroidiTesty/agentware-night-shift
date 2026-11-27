@@ -39,9 +39,18 @@ dispute, skip), `called` (tool or LLM call started), `got` (call finished, with
 
 ## Record identity
 
-`record_id = "<source_id>:<field>:<slug(label)>"`. Several candidates with the same
+A new record gets `record_id = "<source_id>:<field>:<slug(label)>"`, but the label is only a
+description: before drafts are made, `library.resolve_ids` maps each candidate to a stored
+record of the same source when (1) field, value and normalised quote are the same, or
+(2) the label's id exists, or (3) exactly one unmatched record has the same value and date
+kind, or else the same quote shape (numbers and month names masked, so a moved date is
+found). The id goes in `Candidate.record_key`. Several candidates with the same
 `record_id` and different values in one run become one version with status `disputed`
 and all candidates in `alternatives`, plus a question in `questions/<run_id>.md`.
+A record of a source that was extracted in this run but no longer states it is listed in
+the brief under "Not seen in latest run" and left out of the calendar and the note.
+`date_kind` (`deadline`, `start`, `period`, `offer`, `event`; `None` for records stored
+before it existed) decides what is a deadline: only `deadline` is.
 
 ## Planner mode (default for live runs)
 
