@@ -29,7 +29,7 @@ from .verify import check_value, value_in_quote, verify_quote, year_problem
 from . import outputs
 
 from .kill import stop_reason
-from .library import merge_drafts
+from .library import merge_drafts, resolve_ids
 
 
 # Words that name no particular event, so they cannot tie two pages together.
@@ -122,6 +122,8 @@ class Runner:
         self.notes: list[str] = []
         self.questions: list[str] = []
         self.touched: set[str] = set()
+        self.seen: set[str] = set()       # record ids a source stated in this run (skipped ones too)
+        self.extracted: set[str] = set()  # sources extracted in this run
         self.noted: set[str] = set()
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
@@ -294,7 +296,19 @@ class Runner:
             self.emit(te.decided(self.run_id, "skip", f"{src.id} · extract dropped · {res.error}",
                                  src.id, error=res.error))
             return None
+        stored = [r.latest for r in self.library.records() if r.latest.source_id == src.id]
+        res.candidates = resolve_ids(res.candidates, stored)
+        for c in res.candidates:
+            if c.record_key:
+                self.emit(te.decided(self.run_id, "matched", f"{src.id} · \"{c.label}\" is stored record "
+                                     f"{c.record_key}", src.id, label=c.label, record_id=c.record_key))
+        self.seen.update(c.record_id for c in res.candidates)
+        self.extracted.add(src.id)
         return res
+
+    def _unseen(self, latest: list[RecordVersion]) -> set[str]:
+        """Records of a source read in this run that the source no longer stated."""
+        return {v.record_id for v in latest if v.source_id in self.extracted and v.record_id not in self.seen}
 
     def _draft(self, c: Candidate, src: Source) -> RecordVersion:
         check = verify_quote(c, src)
@@ -442,6 +456,8 @@ class Runner:
             return {"sent": False, "blocked": True, "reason": d.reason}
         latest = [r.latest for r in self.library.records()]
         today = datetime.now(timezone.utc).date()
+        unseen = self._unseen(latest)
+        latest = [v for v in latest if v.record_id not in unseen]
         due = outputs.due_within(latest, today, days=14)
         disputed = outputs.disputed_within(latest, today, days=14)
         if not due and not disputed:
@@ -477,10 +493,13 @@ class Runner:
         latest = [r.latest for r in self.library.records()]
         written: dict[str, str] = {}
         run_dir = self.out_dir / "runs" / self.run_id
+        unseen = self._unseen(latest)
         self._write(run_dir / "brief.md",
-                    outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes),
+                    outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
+                                           unseen=unseen),
                     "brief", written)
-        self._write(run_dir / "deadlines.ics", outputs.ics_calendar(latest), "ics", written)
+        self._write(run_dir / "deadlines.ics",
+                    outputs.ics_calendar([v for v in latest if v.record_id not in unseen]), "ics", written)
         q = outputs.questions_markdown(self.run_id, latest, self.asked)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)

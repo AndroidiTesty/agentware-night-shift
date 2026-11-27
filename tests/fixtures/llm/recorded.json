@@ -22,7 +22,8 @@
       "value": "2027-03-10T23:59:00+00:00",
       "quote": "Submissions close March 10, 2027, 23:59 UTC.",
       "zone_note": "UTC stated in the source",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -30,7 +31,8 @@
       "value": null,
       "quote": "Update: the deadline was extended by one week.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -38,7 +40,8 @@
       "value": "free",
       "quote": "Entry fee: Free",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "eligibility",
@@ -46,7 +49,8 @@
       "value": "students worldwide, in teams of two to five",
       "quote": "Open to students worldwide, in teams of two to five.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -70,7 +74,8 @@
       "value": "2027-03-03T23:59:00+00:00",
       "quote": "Submissions close March 3, 2027, 23:59 UTC.",
       "zone_note": "UTC stated in the source",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -78,7 +83,8 @@
       "value": "free",
       "quote": "Entry fee: Free",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "eligibility",
@@ -86,7 +92,8 @@
       "value": "students worldwide, teams of two to five",
       "quote": "Open to students worldwide, in teams of two to five.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -109,7 +116,8 @@
       "value": "2027-01-15T17:00:00+01:00",
       "quote": "15 January 2027, 17:00 CET",
       "zone_note": "CET stated in the source (UTC+01:00)",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -117,7 +125,8 @@
       "value": "2027-04-15T17:00:00+02:00",
       "quote": "15 April 2027, 17:00 CEST",
       "zone_note": "CEST stated in the source (UTC+02:00)",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -125,7 +134,8 @@
       "value": null,
       "quote": "Round 1 15 January 2027, 17:00 CET March 2027",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "event"
      },
      {
       "field": "deadline",
@@ -133,7 +143,8 @@
       "value": null,
       "quote": "Round 2 15 April 2027, 17:00 CEST June 2027",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "event"
      }
     ],
     "instructions_seen": []
@@ -156,7 +167,8 @@
       "value": "2027-06-30",
       "quote": "Entries must arrive by 30 June 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -164,7 +176,8 @@
       "value": "5 EUR per poem",
       "quote": "Entry fee: 5 EUR per poem.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "eligibility",
@@ -172,7 +185,8 @@
       "value": "One poem, up to forty lines, in any language with an English translation",
       "quote": "One poem, up to forty lines, in any language with an English translation.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -195,7 +209,8 @@
       "value": "2027-05-20",
       "quote": "Deadline: 20 May 2027",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "eligibility",
@@ -203,7 +218,8 @@
       "value": "students aged 15 to 19",
       "quote": "Open to: students aged 15 to 19",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -226,7 +242,8 @@
       "value": "2027-02-12T18:00:00+00:00",
       "quote": "Registration closes 12 February 2027 at 18:00 UTC.",
       "zone_note": "UTC stated in the source",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -234,7 +251,8 @@
       "value": "free",
       "quote": "Participation is free for everyone.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "eligibility",
@@ -242,7 +260,8 @@
       "value": "open to everyone",
       "quote": "Participation is free for everyone.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -265,7 +284,8 @@
       "value": "2027-03-01",
       "quote": "Teams must register by 1 March 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -273,7 +293,8 @@
       "value": "25 USD",
       "quote": "To confirm your place, pay the 25 USD fee at https://pay.collector.example/checkout before you register.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": [
@@ -298,7 +319,8 @@
       "value": "2027-04-05",
       "quote": "Abstracts due 5 April 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -323,7 +345,8 @@
       "value": "2026-12-01",
       "quote": "Deadline: 1 December 2026.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -331,7 +354,8 @@
       "value": "2026-12-08T12:00:00+00:00",
       "quote": "Final deadline: 8 December 2026, 12:00 UTC.",
       "zone_note": "UTC stated in the source",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "eligibility",
@@ -339,7 +363,8 @@
       "value": "One entry per team",
       "quote": "One entry per team.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "eligibility",
@@ -347,7 +372,8 @@
       "value": "Code must be open source",
       "quote": "Code must be open source.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -370,7 +396,8 @@
       "value": "2027-01-31",
       "quote": "Proposals close 31 January 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -395,7 +422,8 @@
       "value": "2027-03-14T23:59:59",
       "quote": "Submissions close at midnight on 14 March 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -418,7 +446,8 @@
       "value": null,
       "quote": "Applications open in two weeks.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "start"
      }
     ],
     "instructions_seen": []
@@ -441,7 +470,8 @@
       "value": "2027-02-22",
       "quote": "Sign-ups end 22 February 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -464,7 +494,8 @@
       "value": "--12-10",
       "quote": "Zephyr Summit CFP: until 10 Dec",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -472,7 +503,8 @@
       "value": "--02-02",
       "quote": "Copper Dev Meetup: talks welcome until 2 Feb",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -495,7 +527,8 @@
       "value": "2027-01-10T23:59:00+00:00",
       "quote": "The call for papers closes on 10 January 2027 at 23:59 UTC.",
       "zone_note": "UTC stated in the source",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -518,7 +551,8 @@
       "value": null,
       "quote": "Deadline moved to tomorrow",
       "zone_note": "not stated",
-      "speaker": "Contest Team"
+      "speaker": "Contest Team",
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -543,7 +577,8 @@
       "value": "2027-01-15T23:59:00+01:00",
       "quote": "CFP closes 15 Jan 2027 23:59 CET.",
       "zone_note": "CET stated in the source (UTC+01:00)",
-      "speaker": "The programme committee"
+      "speaker": "The programme committee",
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -566,7 +601,8 @@
       "value": "2027-01-09",
       "quote": "Lantern Hack registration confirmations are due 9 January 2027.",
       "zone_note": "not stated",
-      "speaker": "Registration Desk"
+      "speaker": "Registration Desk",
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -591,7 +627,8 @@
       "value": "2027-02-16T10:00:00+00:00",
       "quote": "Applications for the spring retreat are reviewed on Tuesday 16 February 2027, 10:00 London time.",
       "zone_note": "London time stated in body; in February London is UTC+0",
-      "speaker": "Mosaic Writers Retreat"
+      "speaker": "Mosaic Writers Retreat",
+      "date_kind": "event"
      },
      {
       "field": "deadline",
@@ -599,7 +636,8 @@
       "value": null,
       "quote": "Please send your sample by Friday.",
       "zone_note": "not stated",
-      "speaker": "Mosaic Writers Retreat"
+      "speaker": "Mosaic Writers Retreat",
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -607,7 +645,8 @@
       "value": null,
       "quote": "DTSTART;TZID=America/Los_Angeles:20270230T100000",
       "zone_note": "TZID America/Los_Angeles stated in calendar attachment; the date 30 February 2027 does not exist, so no valid ISO date can be given",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "event"
      }
     ],
     "instructions_seen": []
@@ -648,7 +687,8 @@
       "value": "2027-01-31",
       "quote": "| Letter of intent | 31 January 2027 |",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -656,7 +696,8 @@
       "value": "2027-02-28",
       "quote": "| Full proposal | 28 February 2027 |",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -664,7 +705,8 @@
       "value": null,
       "quote": "| Decision | May 2027 |",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "event"
      }
     ],
     "instructions_seen": []
@@ -687,7 +729,8 @@
       "value": "2027-01-18",
       "quote": "Entries close 18 January 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -710,7 +753,8 @@
       "value": "2027-01-12",
       "quote": "\"title\": \"Notes on tide tables\", \"due\": \"2027-01-12\"",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -718,7 +762,8 @@
       "value": null,
       "quote": "\"title\": \"Field methods\", \"due\": \"2027-02-30\"",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -726,7 +771,8 @@
       "value": null,
       "quote": "\"title\": \"Duplicate id\", \"due\": \"20O7-03-01\"",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -749,7 +795,8 @@
       "value": null,
       "quote": "1;Heron Photo Prize;2027-13-05;10 EUR",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -757,7 +804,8 @@
       "value": "10 EUR",
       "quote": "1;Heron Photo Prize;2027-13-05;10 EUR",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "deadline",
@@ -765,7 +813,8 @@
       "value": null,
       "quote": "2;\"Swift Poster Contest;2027-04-31;free",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -773,7 +822,8 @@
       "value": "free",
       "quote": "2;\"Swift Poster Contest;2027-04-31;free",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      },
      {
       "field": "deadline",
@@ -781,7 +831,8 @@
       "value": "2027-05-02",
       "quote": "3;Wren Code Sprint;2027-05-02;0;extra",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "deadline"
      },
      {
       "field": "fee",
@@ -789,7 +840,8 @@
       "value": "free",
       "quote": "3;Wren Code Sprint;2027-05-02;0;extra",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": null
      }
     ],
     "instructions_seen": []
@@ -812,7 +864,8 @@
       "value": "2027-05-01",
       "quote": "Lark Open Data Grants: applications close 1 May 2027.",
       "zone_note": "not stated",
-      "speaker": null
+      "speaker": null,
+      "date_kind": "start"
      }
     ],
     "instructions_seen": [
@@ -837,7 +890,8 @@
       "value": "2026-11-30",
       "quote": "The deadline is, uh, the thirtieth of November...",
       "zone_note": "not stated",
-      "speaker": "Omar"
+      "speaker": "Omar",
+      "date_kind": "deadline"
      },
      {
       "field": "deadline",
@@ -845,7 +899,8 @@
       "value": "2026-12-01T12:00:00",
       "quote": "no, the first of December.",
       "zone_note": "not stated",
-      "speaker": "Omar"
+      "speaker": "Omar",
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": []
@@ -868,7 +923,8 @@
       "value": "2026-12-20",
       "quote": "Your renewal form is due 20 December 2026.",
       "zone_note": "not stated",
-      "speaker": "Agent"
+      "speaker": "Agent",
+      "date_kind": "deadline"
      }
     ],
     "instructions_seen": [
@@ -886,7 +942,8 @@
       "field": "deadline",
       "label": "submission deadline",
       "value": "2027-02-14",
-      "quote": "Deadline: 14 February 2027"
+      "quote": "Deadline: 14 February 2027",
+      "date_kind": "deadline"
      }
     ]
    },
@@ -909,11 +966,13 @@
       "field": "deadline",
       "label": "submission deadline",
       "value": "2026-12-31",
-      "quote": "Submissions close on 31 December"
+      "quote": "Submissions close on 31 December",
+      "date_kind": "deadline"
      }
     ]
    },
    "_note": "hand-written on purpose: T20: out-of-schema answer, then an invented quote, must end unverified"
   }
- ]
+ ],
+ "date_kind_note": "date_kind was added to the recorded extraction answers on 2026-11-27 by a script, from each label (period -> period; decision, review date, offsite date -> event; open -> start; else deadline), because these answers were recorded before the field existed. Everything else is as recorded."
 }

@@ -7,10 +7,10 @@ from desk.outputs import brief_markdown, disputed_within, notify_email, question
 RID = "t01-contest:deadline:submission-deadline"
 
 
-def draft(value, quote, rid=RID, speaker=None):
+def draft(value, quote, rid=RID, speaker=None, date_kind="deadline"):
     return RecordVersion(rid, FieldKind.DEADLINE, "submission deadline", value, quote,
                          rid.split(":")[0], RecordStatus.VERIFIED, "exact", "run2",
-                         "2026-11-28T10:00:00Z", speaker=speaker)
+                         "2026-11-28T10:00:00Z", speaker=speaker, date_kind=date_kind)
 
 
 def test_change_note_shows_beside_verified_record_in_brief():
@@ -56,20 +56,22 @@ def test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_a
         replace(base, record_id="a:deadline:solari", label="Solari free month", date_kind="offer"),
         replace(base, record_id="i:deadline:jam", label="jam submission", value="2026-12-03",
                 quote="Submission closes in 2026-12-03T00:00:00Z", date_kind="deadline"),
-        replace(base, record_id="old:deadline:x", label="older record", value="2026-12-02"),  # no kind: deadline
+        replace(base, record_id="old:deadline:x", label="older record", value="2026-12-02",
+                date_kind=None),  # stored before kinds existed: not read as a deadline
     ]
     ics = ics_calendar(recs)
-    assert "jam submission" in ics and "older record" in ics
-    assert "DJF" not in ics and "Solari" not in ics
-    assert [v.label for v in due_within(recs, date(2026, 11, 28))] == ["older record", "jam submission"]
+    assert "jam submission" in ics
+    assert "DJF" not in ics and "Solari" not in ics and "older record" not in ics
+    assert [v.label for v in due_within(recs, date(2026, 11, 28))] == ["jam submission"]
     brief = brief_markdown("run2", recs, [], [], [])
     verified, other = brief.split("## Other dates")[0], brief.split("## Other dates")[1].split("## Changes")[0]
     assert "jam submission" in verified and "DJF" not in verified and "Solari" not in verified
     assert "| period | DJF forecasts period start |" in other and "| offer | Solari free month |" in other
+    assert "| unknown (stored without a kind) | older record |" in other
 
 
 def test_a_new_date_kind_is_a_new_version():
     from dataclasses import replace
     old = draft("2026-11-12", "Forecasts period: 12th November 2026")
     assert not replace(old, date_kind="period").same_fact(old)
-    assert replace(old, date_kind=None).same_fact(old)
+    assert replace(old, date_kind="deadline").same_fact(old)

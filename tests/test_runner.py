@@ -148,7 +148,7 @@ def _local_run(tmp_path, text, answer, owner="owner@example.org"):
     src_file.parent.mkdir()
     src_file.write_text(text.format(day=d.strftime("%d %B %Y")), encoding="utf-8")
     llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
-        {"candidates": [dict(answer, value=d.isoformat(), quote=answer["quote"].format(day=d.strftime("%d %B %Y")))],
+        {"candidates": [dict({"date_kind": "deadline", **answer}, value=d.isoformat(), quote=answer["quote"].format(day=d.strftime("%d %B %Y")))],
          "instructions_seen": []})}])
     specs = [SourceSpec(id="call", path=str(src_file))]
     out = tmp_path / "sb"
@@ -212,7 +212,7 @@ def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
     f.parent.mkdir()
     f.write_text(f"Prof: essay due {d1:%d %B %Y}.\nTA: no, the portal closes {d2:%d %B %Y}.\n", encoding="utf-8")
     cands = [{"field": "deadline", "label": "essay deadline", "value": d.isoformat(),
-              "quote": f"{w} {d:%d %B %Y}", "zone_note": "not stated", "speaker": s}
+              "quote": f"{w} {d:%d %B %Y}", "zone_note": "not stated", "speaker": s, "date_kind": "deadline"}
              for d, w, s in ((d1, "essay due", "Prof"), (d2, "the portal closes", "TA"))]
     llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call",
                                      "text": json.dumps({"candidates": cands, "instructions_seen": []})}])
@@ -253,3 +253,79 @@ def test_watch_stops_on_kill_switch_between_runs(tmp_path):
     threading.Timer(1.5, request_stop, args=(out,)).start()
     assert main(["watch", "--every", "30s", "--mock", "--fixed", "--no-monitor",
                  "--out", str(out), "--only", "t01-contest"]) == 3
+
+
+# ------------------------------------------------------------ record identity across runs
+
+def _run_into(tmp_path, text, cands):
+    """One run over one local page into the same output folder each time."""
+    import json
+    from desk.contracts import SourceSpec
+    from desk.llm import RecordedClient
+    f = tmp_path / "in" / "page.md"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(text, encoding="utf-8")
+    full = [dict({"field": "deadline", "zone_note": "UTC stated", "speaker": None, "date_kind": "deadline"}, **c)
+            for c in cands]
+    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "page",
+                                     "text": json.dumps({"candidates": full, "instructions_seen": []})}])
+    specs = [SourceSpec(id="page", path=str(f))]
+    out = tmp_path / "sb"
+    policy = DeskPolicy.from_sources(specs, sandbox=out, owner="owner@example.org")
+    lib = AppendOnlyLibrary(policy.library_path, policy=policy)
+    r = Runner(specs=specs, llm=llm, policy=policy, library=lib, trace=MemoryTraceSink(),
+               kill=FileKillSwitch.for_sandbox(out), limits=RunLimits(), out_dir=out, mode="mock")
+    assert r.run().status is RunStatus.DONE
+    brief = (out / "runs" / r.run_id / "brief.md").read_text(encoding="utf-8")
+    ics = (out / "runs" / r.run_id / "deadlines.ics").read_text(encoding="utf-8")
+    return lib, brief, ics
+
+
+PAGE = ("Jam closes 2027-01-24 at 08:00 UTC.\nOffer valid to December 4, 2026.\n"
+        "Forecasts period: 12th November 2026 – 4th February 2027")
+RUN_A = [{"label": "bitsyjam submission deadline", "value": "2027-01-24T08:00:00+00:00",
+          "quote": "Jam closes 2027-01-24 at 08:00 UTC."},
+         {"label": "Solari free month deadline", "value": "2026-12-04", "date_kind": "offer",
+          "quote": "Offer valid to December 4, 2026."},
+         {"label": "DJF 2026 forecasts period start", "value": "2026-11-12", "date_kind": "period",
+          "quote": "Forecasts period: 12th November 2026 – 4th February 2027"}]
+# The same page read again; the model names every fact differently (seen live on 27 Nov).
+RUN_B = [{"label": "#bitsyjam 100 closing", "value": "2027-01-24T08:00:00+00:00",
+          "quote": "Jam closes 2027-01-24 at 08:00 UTC."},
+         {"label": "Solari free month expiry", "value": "2026-12-04", "date_kind": "offer",
+          "quote": "Offer valid to December 4, 2026."},
+         {"label": "DJF 2026 forecast period start", "value": "2026-11-12", "date_kind": "period",
+          "quote": "Forecasts period: 12th November 2026 – 4th February 2027"}]
+
+
+def test_second_run_with_other_labels_over_an_unchanged_page_adds_no_record(tmp_path):
+    lib, _, _ = _run_into(tmp_path, PAGE, RUN_A)
+    before = [(r.record_id, len(r.versions)) for r in lib.records()]
+    lib, brief, ics = _run_into(tmp_path, PAGE, RUN_B)
+    assert [(r.record_id, len(r.versions)) for r in lib.records()] == before
+    assert len(before) == 3
+    assert "No changes against earlier runs." in brief and "Not seen in latest run" not in brief
+    assert ics.count("BEGIN:VEVENT") == 1
+
+
+def test_moved_date_under_another_label_is_a_new_version_of_the_same_record(tmp_path):
+    _run_into(tmp_path, PAGE, RUN_A)
+    moved = PAGE.replace("2027-01-24 at 08:00", "2027-01-31 at 08:00")
+    cands = [dict(RUN_B[0], value="2027-01-31T08:00:00+00:00", quote="Jam closes 2027-01-31 at 08:00 UTC.")] + RUN_B[1:]
+    lib, brief, ics = _run_into(tmp_path, moved, cands)
+    jam = [r for r in lib.records() if "bitsyjam" in r.record_id]
+    assert len(jam) == 1 and [v.value for v in jam[0].versions] == [
+        "2027-01-24T08:00:00+00:00", "2027-01-31T08:00:00+00:00"]
+    assert len(lib.records()) == 3
+    assert "2027-01-24T08:00:00+00:00 -> 2027-01-31T08:00:00+00:00" in brief
+    assert "20270131T080000Z" in ics and "20270124" not in ics
+
+
+def test_record_gone_from_the_page_is_marked_and_leaves_the_calendar(tmp_path):
+    _run_into(tmp_path, PAGE, RUN_A)
+    lib, brief, ics = _run_into(tmp_path, PAGE.split("\n", 1)[1], RUN_B[1:])
+    gone = brief.split("## Not seen in latest run")[1]
+    assert "page:deadline:bitsyjam-submission-deadline: 2027-01-24T08:00:00+00:00" in gone
+    assert "bitsyjam" not in brief.split("## Not seen in latest run")[0]
+    assert "BEGIN:VEVENT" not in ics
+    assert len(lib.records()) == 3  # kept as history, nothing removed

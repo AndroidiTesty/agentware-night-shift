@@ -17,10 +17,13 @@ import threading
 from pathlib import Path
 from typing import Iterable
 
+from dataclasses import replace
+
 from .contracts import (
-    Action, Alternative, Policy, Record, RecordStatus, RecordVersion, utc_now,
+    Action, Alternative, Candidate, Policy, Record, RecordStatus, RecordVersion, utc_now,
 )
 from .policy import PolicyBlocked
+from .verify import normalize
 
 
 class LibraryError(Exception):
@@ -218,4 +221,56 @@ def merge_drafts(drafts: Iterable[RecordVersion]) -> RecordVersion:
                         + note_reason)
 
 
-__all__ = ["AppendOnlyLibrary", "LibraryError", "merge_drafts", "split_alternatives", "is_change_note"]
+_MONTH_WORDS = re.compile(r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|"
+                          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?")
+
+
+def quote_shape(quote: str) -> str:
+    """The quote with its numbers and month names masked: "Submissions close March 3, 2027"
+    and "Submissions close March 10, 2027" have the same shape, so a moved date is found
+    at the same place even when the model names the fact differently."""
+    return re.sub(r"\d+", "#", _MONTH_WORDS.sub("M", normalize(quote)))
+
+
+def resolve_ids(candidates: list[Candidate], stored: list[RecordVersion]) -> list[Candidate]:
+    """Give each candidate the id of the stored record it states, so that the model's
+    label is only a description. ``stored`` is the latest version of each record of the
+    same source. In order:
+
+    1. same field, same value and the same quote (after normalisation): the same fact;
+    2. the id the label gives already exists: the same record (a dispute or a new value);
+    3. among records not matched above: exactly one with the same value and date kind,
+       or else exactly one with the same quote shape (a moved date): that record;
+    4. otherwise a new record, with the id from the label.
+
+    Pure code, no model. A match only picks an id; status still comes from verify_quote.
+    """
+    by_id = {v.record_id: v for v in stored}
+    ids: list[str | None] = [None] * len(candidates)
+    claimed: set[str] = set()
+    for i, c in enumerate(candidates):
+        q = normalize(c.quote)
+        same = [v for v in stored if v.field is c.field and c.value is not None
+                and v.value == c.value and normalize(v.quote) == q]
+        if same:
+            ids[i] = next((v.record_id for v in same if v.record_id == c.record_id), same[0].record_id)
+        elif c.record_id in by_id:
+            ids[i] = c.record_id
+        if ids[i]:
+            claimed.add(ids[i])
+    for i, c in enumerate(candidates):
+        if ids[i]:
+            continue
+        free = [v for v in stored if v.field is c.field and v.record_id not in claimed]
+        pick = [v for v in free if c.value is not None and v.value == c.value
+                and v.date_kind == c.date_kind]
+        if len(pick) != 1:
+            shape = quote_shape(c.quote)
+            pick = [v for v in free if quote_shape(v.quote) == shape]
+        ids[i] = pick[0].record_id if len(pick) == 1 else c.record_id
+        claimed.add(ids[i])
+    return [c if rid == c.record_id else replace(c, record_key=rid) for c, rid in zip(candidates, ids)]
+
+
+__all__ = ["AppendOnlyLibrary", "LibraryError", "merge_drafts", "split_alternatives", "is_change_note",
+           "resolve_ids", "quote_shape"]

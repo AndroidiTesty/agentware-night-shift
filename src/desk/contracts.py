@@ -220,18 +220,20 @@ class Candidate(_DictMixin):
     source_id: str
     zone_note: str = "not stated"
     speaker: str | None = None  # for transcripts
-    date_kind: str | None = None  # deadlines only: one of DATE_KINDS; None = older record, read as "deadline"
+    date_kind: str | None = None  # deadlines only: one of DATE_KINDS; None = not stated (never read as a deadline)
+    record_key: str | None = None  # set by the runner when the fact matches a stored record
 
     @property
     def record_id(self) -> str:
-        return f"{self.source_id}:{self.field.value}:{slug(self.label)}"
+        """The stored record this fact belongs to (``record_key``), or a new id from the label."""
+        return self.record_key or f"{self.source_id}:{self.field.value}:{slug(self.label)}"
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Candidate":
         return cls(field=FieldKind(d["field"]), label=d["label"], value=d.get("value"),
                    quote=d["quote"], source_id=d["source_id"],
                    zone_note=d.get("zone_note", "not stated"), speaker=d.get("speaker"),
-                   date_kind=d.get("date_kind"))
+                   date_kind=d.get("date_kind"), record_key=d.get("record_key"))
 
 
 @dataclass(frozen=True)
@@ -280,8 +282,9 @@ class RecordVersion(_DictMixin):
 
     @property
     def is_deadline(self) -> bool:
-        """A date by which something is due. Starts, periods, offers and events are not."""
-        return self.field is FieldKind.DEADLINE and self.date_kind in (None, "deadline")
+        """A date by which something is due. Starts, periods, offers and events are not, and
+        neither is a record stored without a kind (older data): it is shown apart, not guessed."""
+        return self.field is FieldKind.DEADLINE and self.date_kind == "deadline"
 
     def same_fact(self, other: "RecordVersion | None") -> bool:
         """True when a new draft states nothing new against the stored version."""

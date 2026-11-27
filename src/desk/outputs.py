@@ -59,7 +59,9 @@ def _day(value: str | None) -> str | None:
 
 def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
-                   skipped: list[tuple[str, str]], notes: list[str]) -> str:
+                   skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset()) -> str:
+    gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
+    latest = [v for v in latest if v.record_id not in unseen]
     out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. Every line below is a library record "
            "with a quote checked word for word against its source.", ""]
     verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
@@ -79,7 +81,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         out += ["", "## Other dates (verified; starts, periods, offers, events: not deadlines, not in the calendar)", "",
                 "| Kind | What | Value | Source | Quote |", "|---|---|---|---|---|"]
         for v in other:
-            out.append(f"| {v.date_kind} | {_q(v.label, 60)} | {v.value or 'not stated precisely'} | "
+            out.append(f"| {v.date_kind or 'unknown (stored without a kind)'} | {_q(v.label, 60)} | {v.value or 'not stated precisely'} | "
                        f"{v.source_id} | \"{_q(v.quote)}\" |")
     noted = [(v, a) for v in sorted(latest, key=_sort_key) for a in _notes(v)]
     if noted:
@@ -122,6 +124,12 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         out.append(f"- {v.record_id}: {v.reason}")
     if not unv:
         out.append("None.")
+    if gone:
+        out += ["", "## Not seen in latest run", "",
+                "These records come from a source read in this run that no longer states them. "
+                "They are kept as history and left out of the calendar and the note.", ""]
+        out += [f"- {v.record_id}: {v.value} ({v.status.value}, last stored in run {v.run_id}), "
+                f"\"{_q(v.quote, 120)}\"" for v in gone]
     if skipped:
         out += ["", "## Sources skipped", ""]
         out += [f"- {sid}: {why}" for sid, why in skipped]
