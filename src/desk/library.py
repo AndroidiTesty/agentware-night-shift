@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from pathlib import Path
 from typing import Iterable
@@ -149,14 +150,39 @@ def _with(v: RecordVersion, **changes) -> RecordVersion:
 # ---------------------------------------------------------------- disputes
 
 
+_CHANGE_WORDS = re.compile(
+    r"\b(extend(ed|s)?|extension|postpon(e|ed)|mov(e|ed)|delay(ed)?|reschedul(e|ed)|"
+    r"changed?|brought forward|pushed( back)?|new (deadline|date)|now (due|closes)|"
+    r"instead|updated?|revised|no longer)\b", re.IGNORECASE)
+
+
+def is_change_note(text: str) -> bool:
+    """True when a quote without a value talks about a change of the record."""
+    return bool(_CHANGE_WORDS.search(text or ""))
+
+
+def split_alternatives(v: RecordVersion) -> tuple[list[Alternative], list[Alternative]]:
+    """(options, notes): options carry a value and form a dispute; notes have
+    ``value=None`` and only stand beside the record (brief shows them as notes)."""
+    options = [a for a in v.alternatives if a.value is not None]
+    notes = [a for a in v.alternatives if a.value is None]
+    return options, notes
+
+
 def merge_drafts(drafts: Iterable[RecordVersion]) -> RecordVersion:
     """Fold N drafts of one record from one run into a single draft.
 
-    All agree on the value -> the first verified draft (or the first one).
-    They disagree -> one ``disputed`` draft listing every candidate in
-    ``alternatives`` (any number, not just two). No candidate wins because of
-    who said it; the main value is left to the first verified candidate only
-    so the record has something to show, and the reason says how many disagree.
+    Only drafts with a value take part in a dispute. A draft without a value
+    (e.g. "the deadline was extended by one week") never makes a record
+    disputed: it is kept beside the record as a note, an ``Alternative`` with
+    ``value=None``, and the reason says so (marked "change" when it talks
+    about a change).
+
+    Valued drafts all agree -> the first verified one (or the first one).
+    They disagree -> one ``disputed`` draft listing every valued candidate in
+    ``alternatives`` (any number, not just two), notes after them. No
+    candidate wins because of who said it; the main value is the first
+    verified candidate only so the record has something to show.
     """
     ds = list(drafts)
     if not ds:
@@ -166,18 +192,30 @@ def merge_drafts(drafts: Iterable[RecordVersion]) -> RecordVersion:
         raise LibraryError(f"drafts belong to different records: {sorted(ids)}")
     if len(ds) == 1:
         return ds[0]
+    valued = [d for d in ds if d.value is not None]
+    pool = valued or ds
+    verified = [d for d in pool if d.status is RecordStatus.VERIFIED]
+    head = verified[0] if verified else pool[0]
+    notes = [d for d in ds if d.value is None and d is not head and d.quote != head.quote]
+    note_alts = tuple(Alternative(None, d.quote, d.speaker, d.status is RecordStatus.VERIFIED)
+                      for d in notes)
+    note_reason = ""
+    if notes:
+        kinds = "change note" if any(is_change_note(d.quote) for d in notes) else "note"
+        note_reason = f"; {len(notes)} {kinds}{'s' if len(notes) > 1 else ''} without a value kept beside"
     values = []
-    for d in ds:
+    for d in valued:
         if d.value not in values:
             values.append(d.value)
-    verified = [d for d in ds if d.status is RecordStatus.VERIFIED]
-    head = verified[0] if verified else ds[0]
-    if len(values) == 1:
-        return head
+    if len(values) <= 1:
+        if not notes:
+            return head
+        return _with(head, alternatives=note_alts, reason=head.reason + note_reason)
     alts = tuple(Alternative(d.value, d.quote, d.speaker, d.status is RecordStatus.VERIFIED)
-                 for d in ds)
-    return _with(head, status=RecordStatus.DISPUTED, alternatives=alts,
-                 reason=f"{len(ds)} candidates disagree ({len(values)} different values)")
+                 for d in valued)
+    return _with(head, status=RecordStatus.DISPUTED, alternatives=alts + note_alts,
+                 reason=f"{len(valued)} candidates disagree ({len(values)} different values)"
+                        + note_reason)
 
 
-__all__ = ["AppendOnlyLibrary", "LibraryError", "merge_drafts"]
+__all__ = ["AppendOnlyLibrary", "LibraryError", "merge_drafts", "split_alternatives", "is_change_note"]

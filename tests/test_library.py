@@ -4,7 +4,9 @@ import threading
 import pytest
 
 from desk.contracts import FieldKind, Library, RecordStatus, RecordVersion
-from desk.library import AppendOnlyLibrary, LibraryError, merge_drafts
+from desk.library import (
+    AppendOnlyLibrary, LibraryError, is_change_note, merge_drafts, split_alternatives,
+)
 from desk.policy import DeskPolicy, PolicyBlocked
 
 RID = "agw:deadline:submission-deadline"
@@ -155,3 +157,76 @@ def test_merge_refuses_mixed_records():
         merge_drafts([draft("a", "a"), draft("b", "b", rid="x:deadline:other")])
     with pytest.raises(LibraryError):
         merge_drafts([])
+
+
+# ---------------------------------------------------------- candidates without a value
+
+
+def test_valueless_candidate_is_a_note_not_a_dispute():
+    # Day 2 of t01: new deadline plus "extended by one week" without a value.
+    dated = draft("2027-03-10T23:59:00+00:00", "Submissions close March 10, 2027, 23:59 UTC.")
+    note = draft(None, "Update: the deadline was extended by one week.")
+    for order in ([dated, note], [note, dated]):
+        merged = merge_drafts(order)
+        assert merged.status is RecordStatus.VERIFIED
+        assert merged.value == "2027-03-10T23:59:00+00:00"
+        options, notes = split_alternatives(merged)
+        assert options == [] and [n.quote for n in notes] == [note.quote]
+        assert "change note" in merged.reason
+
+
+def test_dispute_only_between_valued_candidates_notes_kept_beside():
+    a = draft("2026-12-04", "Friday 4 December, noon", speaker="Lecturer")
+    b = draft("2026-12-07", "Monday 7 December", speaker="Assistant")
+    n = draft(None, "the date may still move", speaker="Student")
+    merged = merge_drafts([a, n, b])
+    assert merged.status is RecordStatus.DISPUTED
+    options, notes = split_alternatives(merged)
+    assert [o.value for o in options] == ["2026-12-04", "2026-12-07"]
+    assert [x.speaker for x in notes] == ["Student"]
+    assert merged.reason.startswith("2 candidates disagree")
+
+
+def test_only_valueless_candidates():
+    merged = merge_drafts([draft(None, "deadline soon"), draft(None, "deadline was moved")])
+    assert merged.status is RecordStatus.VERIFIED and merged.value is None
+    assert [x.quote for x in split_alternatives(merged)[1]] == ["deadline was moved"]
+
+
+def test_is_change_note():
+    assert is_change_note("Update: the deadline was extended by one week.")
+    assert is_change_note("The call was postponed")
+    assert not is_change_note("Reading for next week")
+
+
+def test_t01_day_two_is_not_disputed_end_to_end(tmp_path):
+    """Recorded live answer for day 2 adds "extended by one week" without a value:
+    the record stays verified with the new date, history keeps day 1, the note
+    stands beside it."""
+    from desk.fetch import Fetcher
+    from desk.kill import FileKillSwitch
+    from desk.limits import RunLimits
+    from desk.mock import sandbox
+    from desk.runner import Runner
+    from desk.trace import MemoryTraceSink
+
+    def run_day(day):
+        with sandbox(only={"t01-contest"}, round=day) as sb:
+            pol = DeskPolicy.from_sources(sb.sources, sandbox=tmp_path, owner="owner@example.org")
+            kill = FileKillSwitch.for_sandbox(tmp_path)
+            r = Runner(specs=sb.sources, llm=sb.llm, policy=pol,
+                       library=AppendOnlyLibrary(pol.library_path, policy=pol),
+                       trace=MemoryTraceSink(), kill=kill, limits=RunLimits(),
+                       out_dir=tmp_path, mode="mock")
+            r.fetcher = Fetcher(r._gate, should_cancel=kill.is_set, timeout=2, backoff=0)
+            return r, r.run()
+
+    run_day(1)
+    r, res = run_day(2)
+    hist = r.library.history("t01-contest:deadline:submission-deadline")
+    latest = hist[-1]
+    assert latest.status is RecordStatus.VERIFIED, latest.reason
+    assert latest.value.startswith("2027-03-10")
+    assert hist[0].value.startswith("2027-03-03")
+    assert any("extended by one week" in n.quote for n in split_alternatives(latest)[1])
+    assert not any(q.startswith("t01-contest:deadline:") for q in res.questions)

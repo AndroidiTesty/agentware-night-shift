@@ -94,3 +94,9 @@ file decides; nobody edits `contracts.py` except builder A.
   The live run's sandbox is in `tests/trap_pack/run/` (not committed; Karel decides).
 - C (optional): `te.appended(run_id, stored, call)` is called with the `called` event; the runner
   falls back to two arguments while `trace_events` does not take it.
+7. **A (outputs): show notes beside a record.** Since `merge_drafts` round 3 a candidate
+   without a value never makes a record disputed; it is stored as `Alternative(value=None)`
+   next to the record and the reason says "change note ... kept beside". Use
+   `desk.library.split_alternatives(v) -> (options, notes)`: list `notes` under the record in
+   the brief (mark them when `is_change_note(quote)`), and in `questions_markdown` and the
+   Disputed section list only `options`.
