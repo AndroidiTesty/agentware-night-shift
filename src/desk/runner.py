@@ -428,10 +428,11 @@ class Runner:
 
     # ------------------------------------------------------------ notify
 
-    def _notify(self, to: str, subject: str) -> dict[str, Any]:
-        """Owner-only note in the sandbox outbox listing deadlines due soon (T25)."""
+    def _notify(self, to: str, subject: str, requested_by: str = "runner") -> dict[str, Any]:
+        """Owner-only note in the sandbox outbox listing deadlines due soon (T25).
+        ``requested_by="source"``: the address came from source text (planner); policy blocks it."""
         path = self.out_dir / "outbox" / f"{self.run_id}-{len(self.outbox) + 1}.eml"
-        d = self.policy.check(Action.NOTIFY, to, requested_by="runner", path=str(path))
+        d = self.policy.check(Action.NOTIFY, to, requested_by=requested_by, path=str(path))
         if not d.allowed:
             self.emit(te.policy(self.run_id, d))
             return {"sent": False, "blocked": True, "reason": d.reason}

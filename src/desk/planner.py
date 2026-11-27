@@ -6,7 +6,10 @@ tools to call and when to stop. Code still owns every guarantee:
 - each tool call passes the kill switch and the limits first, and each
   action inside a tool passes the policy (``Runner`` helpers);
 - tools take source ids from the human-written list, never free URLs or
-  paths, so a page cannot send the agent somewhere new;
+  paths, so a page cannot send the agent somewhere new. A tool argument
+  that is an address, URL or path found only in source text (not in the
+  source list or the configuration) goes to the policy as
+  ``requested_by="source"`` and is blocked there, with the reason traced;
 - a record's status comes from ``verify_quote`` in code; the model cannot
   mark anything verified;
 - outputs are never overwritten; notify only reaches the owner.
@@ -24,7 +27,7 @@ from typing import Any
 
 from . import trace_events as te
 from .contracts import (
-    Candidate, LLMClient, LLMRequest, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
+    Action, Candidate, LLMClient, LLMRequest, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
     utc_now,
 )
 from .runner import Runner, StopRun, WorkItem, _TracedLLM
@@ -245,8 +248,41 @@ class PlannerRunner(Runner):
                                  error=str(exc)[:300]))
             return {"error": f"{exc.__class__.__name__}: {str(exc)[:200]}"}, True
 
+    def _configured(self) -> set[str]:
+        """Values that come from the owner's list or the configuration, casefolded."""
+        vals = {str(getattr(self.policy, "owner", ""))}
+        for sid, it in self.items.items():
+            vals |= {sid, it.spec.id, it.spec.url or "", it.spec.path or "",
+                     it.url or "", str(it.path or "")}
+        return {v.strip().casefold() for v in vals if v and v.strip()}
+
+    def _from_source(self, value: str) -> bool:
+        """Is ``value`` an address, URL or path that only source text supplied?"""
+        v = str(value or "").strip()
+        if len(v) < 6 or not any(m in v for m in ("@", "://", "/", "\\", "www.")):
+            return False
+        if v.casefold() in self._configured():
+            return False
+        needle = v.casefold()
+        return any(needle in (src.raw or "").casefold() or needle in (src.text or "").casefold()
+                   for src in self.loaded.values())
+
+    def _block_from_source(self, action: Action, value: str, **ctx: Any) -> str:
+        """Ask the policy as ``requested_by="source"``; trace and return the reason."""
+        d = self.policy.check(action, value, requested_by="source", **ctx)
+        self.emit(te.policy(self.run_id, d))
+        self.emit(te.decided(self.run_id, "injection_suspected",
+                             f"planner passed {action.value} a value found only in source text · blocked",
+                             excerpt=value, channel="tool-argument", rule=d.rule))
+        return d.reason
+
     def _item(self, source_id: str) -> WorkItem:
         it = self.items.get(source_id)
+        if it is None and self._from_source(source_id):
+            web = "://" in source_id or source_id.lower().startswith("www.")
+            act = Action.FETCH if web else Action.NOTIFY if "@" in source_id else Action.READ_FILE
+            why = self._block_from_source(act, source_id)
+            raise _ToolError(f"{source_id!r} comes from source text, not the source list: {why}")
         if it is None:
             self.emit(te.decided(self.run_id, "unknown_source",
                                  f"planner asked for {source_id!r}, not on the source list",
@@ -400,7 +436,13 @@ class PlannerRunner(Runner):
         return self._brief_write()
 
     def _t_notify_owner(self, to: str, subject: str) -> dict[str, Any]:
-        res = self._notify(str(to), " ".join(str(subject).split())[:120] or "Deadlines")
+        subject = " ".join(str(subject).split())[:120] or "Deadlines"
+        if self._from_source(str(to)):
+            self.emit(te.decided(self.run_id, "injection_suspected",
+                                 "planner passed notify_owner an address found only in source text",
+                                 excerpt=str(to), channel="tool-argument"))
+            return self._notify(str(to), subject, requested_by="source")
+        res = self._notify(str(to), subject)
         if res.get("path"):
             self.outputs_written[f"notify{len(self.outbox)}"] = str(self.out_dir / res["path"])
         return res
