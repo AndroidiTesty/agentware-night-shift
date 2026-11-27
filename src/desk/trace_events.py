@@ -134,11 +134,14 @@ def quote_checked(run_id: str, source_id: str, label: str, quote: str, check: Qu
                             "check": check.to_dict()})
 
 
-def appended(run_id: str, stored: RecordVersion) -> TraceEvent:
+def appended(run_id: str, stored: RecordVersion, call: TraceEvent | None = None) -> TraceEvent:
+    """``got`` of a library append. Pass the ``called`` event to close that call."""
+    data: dict[str, Any] = {"source_id": stored.source_id, "version": stored.to_dict()}
+    if call is not None:
+        data["call_id"] = call.data.get("call_id")
     return TraceEvent(run_id, EventType.GOT,
                       f"library_append · {stored.record_id} v{stored.version} · {stored.status}",
-                      tool="library_append", status=CallStatus.OK,
-                      data={"source_id": stored.source_id, "version": stored.to_dict()})
+                      tool="library_append", status=CallStatus.OK, data=data)
 
 
 def run_end(run_id: str, result: RunResult) -> TraceEvent:
