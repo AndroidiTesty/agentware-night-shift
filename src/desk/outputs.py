@@ -43,11 +43,10 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     if ver:
         out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
         for v in ver:
-            zone = "" if v.zone_note == "not stated" or v.field is not FieldKind.DEADLINE else ""
             val = v.value if v.value is not None else "not stated precisely"
             if v.field is FieldKind.DEADLINE and v.value and v.zone_note == "not stated" and "T" in v.value:
                 val += " (time zone not stated)"
-            out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val}{zone} | {v.source_id} | \"{_q(v.quote)}\" |")
+            out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
     out += ["", "## Changes in this run", ""]
