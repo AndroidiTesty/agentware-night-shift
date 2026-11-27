@@ -258,13 +258,28 @@ def note_subject(due: list[RecordVersion], disputed: list[RecordVersion] = ()) -
     return s
 
 
+CONTENT_HEADER = "X-Deadline-Desk-Content"
+
+
+def note_fingerprint(due: list[RecordVersion], disputed: list[RecordVersion] = ()) -> str:
+    """What the note tells the owner, as a hash: the records, their status, value and the
+    disputed options. Run id, wording of questions and the date of the run are left out, so
+    two notes with the same news have the same fingerprint."""
+    import hashlib
+    facts = sorted([("due", v.record_id, v.status.value, str(v.value)) for v in due] +
+                   [("disputed", v.record_id, v.status.value,
+                     "|".join(sorted(str(a.value) for a in _options(v)))) for v in disputed])
+    return hashlib.sha256(repr(facts).encode("utf-8")).hexdigest()[:16]
+
+
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
                  disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
     questions = questions or {}
     lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
              f"Subject: {subject}", "MIME-Version: 1.0",
-             "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}", ""]
+             "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}",
+             f"{CONTENT_HEADER}: {note_fingerprint(due, disputed)}", ""]
     if due:
         lines += [f"{len(due)} verified deadline(s) in the next 14 days:", ""]
         for v in due:

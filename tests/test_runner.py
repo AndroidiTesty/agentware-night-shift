@@ -329,3 +329,42 @@ def test_record_gone_from_the_page_is_marked_and_leaves_the_calendar(tmp_path):
     assert "bitsyjam" not in brief.split("## Not seen in latest run")[0]
     assert "BEGIN:VEVENT" not in ics
     assert len(lib.records()) == 3  # kept as history, nothing removed
+
+
+def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
+    """desk watch must not send the owner the same note every run (#2348 N4)."""
+    import json
+    from datetime import date, timedelta
+    from desk.contracts import SourceSpec
+    from desk.llm import RecordedClient
+    src = tmp_path / "in" / "call.md"
+    src.parent.mkdir()
+    out = tmp_path / "sb"
+
+    def run(days, trigger):
+        d = date.today() + timedelta(days=days)
+        quote = f"Registration closes {d:%d %B %Y}"
+        src.write_text(quote + ".\n", encoding="utf-8")
+        llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
+            {"candidates": [{"field": "deadline", "label": "registration", "value": d.isoformat(),
+                             "quote": quote, "zone_note": "not stated", "speaker": None,
+                             "date_kind": "deadline"}], "instructions_seen": []})}])
+        specs = [SourceSpec(id="call", path=str(src))]
+        policy = DeskPolicy.from_sources(specs, sandbox=out, owner="owner@example.org")
+        trace = MemoryTraceSink()
+        r = Runner(specs=specs, llm=llm, policy=policy,
+                   library=AppendOnlyLibrary(policy.library_path, policy=policy), trace=trace,
+                   kill=FileKillSwitch.for_sandbox(out), limits=RunLimits(), out_dir=out, mode="mock",
+                   trigger=trigger)
+        assert r.run().status is RunStatus.DONE
+        return trace, len(list((out / "outbox").glob("*.eml")))
+
+    _, n = run(5, "schedule")
+    assert n == 1                                        # first note
+    trace, n = run(5, "schedule")
+    assert n == 1                                        # same news: no second note
+    assert any("nothing new for the owner" in e.summary for e in trace.events)
+    _, n = run(6, "schedule")
+    assert n == 2                                        # the date moved: a new note
+    _, n = run(6, "manual")
+    assert n == 3                                        # a person asked: the note is written

@@ -76,7 +76,7 @@ What is recorded in this demo and what is not:
    `url` is a web page, `path` a file or a folder (relative to the list file). `"role": "aggregator"` marks a listing site: if it disagrees with an organiser's own page, the organiser's date wins and the record is marked disputed.
 4. `desk run --sources sources.json --out desk_out`.
 
-To run it unattended, `desk watch --every 6h --sources sources.json` or cron and Task Scheduler: [docs/SCHEDULING.md](docs/SCHEDULING.md).
+To run it unattended, `desk watch --every 6h --sources sources.json` or cron and Task Scheduler: [docs/SCHEDULING.md](docs/SCHEDULING.md). A scheduled run writes a note only when what it would tell the owner changed since the last note in `outbox/`; otherwise the trace says "nothing new for the owner" (`tests/test_runner.py::test_scheduled_run_writes_a_note_only_when_the_news_changed`).
 
 ## API keys and tier
 

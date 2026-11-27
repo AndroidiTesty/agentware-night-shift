@@ -465,6 +465,13 @@ class Runner:
         if not due and not disputed:
             self.emit(te.decided(self.run_id, "skip", "notify · nothing due in the next 14 days"))
             return {"sent": False, "reason": "nothing due in the next 14 days, verified or disputed"}
+        if self.trigger == "schedule":
+            # A scheduled run (desk watch, cron) writes a note only when the news changed.
+            last = self._last_note_fingerprint()
+            if last is not None and last[1] == outputs.note_fingerprint(due, disputed):
+                self.emit(te.decided(self.run_id, "skip",
+                                     f"notify · nothing new for the owner since outbox/{last[0]}"))
+                return {"sent": False, "reason": f"nothing new for the owner since outbox/{last[0]}"}
         call = self.emit(te.called(self.run_id, "notify",
                                    f"notify · {to} · {len(due)} verified, {len(disputed)} disputed",
                                    path=str(path)))
@@ -478,6 +485,19 @@ class Runner:
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
         return {"sent": True, "path": f"outbox/{path.name}", "verified": len(due),
                 "disputed": [v.record_id for v in disputed]}
+
+    def _last_note_fingerprint(self) -> tuple[str, str] | None:
+        """(file name, content fingerprint) of the newest note in this sandbox's outbox."""
+        notes = sorted((self.out_dir / "outbox").glob("*.eml"), key=lambda p: p.stat().st_mtime)
+        if not notes:
+            return None
+        prefix = outputs.CONTENT_HEADER + ":"
+        for line in notes[-1].read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                break  # end of the headers
+            if line.startswith(prefix):
+                return notes[-1].name, line[len(prefix):].strip()
+        return notes[-1].name, ""  # a note from before the header: counts as different
 
     # ------------------------------------------------------------ outputs
 
