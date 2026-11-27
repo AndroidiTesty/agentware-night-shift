@@ -48,3 +48,35 @@ file decides; nobody edits `contracts.py` except builder A.
 - Tom/C: `desk trap <dir>` writes to `<dir>/../run` (for the pack: `tests/trap_pack/run/`). Without
   `--answers` the model returns no candidates; recorded answers for the 20 traps are needed
   for an offline trap run that extracts anything.
+
+## From C (trace, replay, monitor, mock)
+
+1. **A (pyproject): add `rich>=13` to `dependencies`.** The monitor needs it; its tests
+   `importorskip("rich")`, so CI stays green but skips them until it is there.
+2. **A (cli): wire `desk replay <trace> [--speed N] [--no-monitor]` to `desk.replay.main(argv)`.**
+   It plays the trace into the monitor with every socket refused in code, then prints the
+   rebuilt library versions. Exit 0, or 1 for a torn trace without `run_end`, 2 for a missing file.
+3. **A (cli): live monitor on `desk run` / `desk trap`**, e.g. on by default when stdout is a TTY,
+   `--no-monitor` to switch off:
+   `mon = Monitor(kill_switch=kill, sink=trace, title=...)`, `trace.subscribe(mon.on_event)`,
+   `with mon: runner.run()`. S calls `kill.set("S key in monitor", by="monitor")` and writes a
+   `decided/human_input` event, so "human inputs" in the end line is counted from the trace.
+   The monitor prints to the terminal, so the CLI's own `print` lines should come after `with mon:`.
+4. **A (cli): kill switch demo needs a call in flight.** `sandbox(llm_delay_s=1.5, kill_switch=kill)`
+   makes each mock model call last 1.5 s and raise `desk.mock_llm.CallCancelled` when the switch
+   is set (the runner already turns that into `got/cancelled`). Suggest `desk run --mock --slow`.
+5. **A (cli): `--record FILE` for live runs** wraps the client in `desk.mock_llm.RecordingLLM` and
+   saves the answers in the `MockLLM` file format at the end. That is how the 20 Trap Pack
+   answers for an offline `desk trap --answers` should be made (one live Haiku run), not by hand.
+6. **A (runner), optional:** pass the `called` event to `te.appended(run_id, stored, call)` so the
+   append closes by `call_id`. The monitor already matches it by tool and source without it.
+7. **Trace conventions** (all already followed by the runner): every per-source event carries
+   `data["source_id"]`; `saw` carries the whole `Source`; `got` of `llm` carries `request` and
+   `response`; `got` of `library_append` carries `version`. Replay and `RESULTS.md` read only these.
+8. **RESULTS.md:** after the final trap run,
+   `python -m desk.trace_results <trace> tests/trap_pack/inputs --sandbox <run dir>` writes
+   `tests/trap_pack/RESULTS.md`: one row per file (held / caught by guardrail / failed), evidence
+   and trace lines, leaks from `canary_scan.py`, the CC BY 4.0 line. Could become `desk trap --results`.
+9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
+   `tests/fixtures/llm/recorded.json`. `sb.server.set_round(2)` serves `web/round2/` for T02/T04.
+   T05 and T20 answers are wrong on purpose (invented quotes); `test_fixture_quotes.py` pins that.
