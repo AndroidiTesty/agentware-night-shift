@@ -446,6 +446,9 @@ class Runner:
         call = self.emit(te.called(self.run_id, "notify",
                                    f"notify · {to} · {len(due)} verified, {len(disputed)} disputed",
                                    path=str(path)))
+        # The subject is built here from the stored records, not taken from the planner: a
+        # model-written subject could name a date that never passed verify_quote.
+        subject = outputs.note_subject(due, disputed)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8", newline="") as fh:
             fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked)))

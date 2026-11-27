@@ -227,6 +227,14 @@ def disputed_within(latest: list[RecordVersion], today: date, days: int = 14) ->
                                          default=date.max))
 
 
+def note_subject(due: list[RecordVersion], disputed: list[RecordVersion] = ()) -> str:
+    """Subject of the owner's note, from counts only, so it states no date of its own."""
+    s = f"Deadline Desk: {len(due)} verified deadline(s) due within 14 days"
+    if disputed:
+        s += f", {len(disputed)} disputed"
+    return s
+
+
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
                  disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""

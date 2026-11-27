@@ -174,6 +174,18 @@ def test_notify_writes_one_owner_mail_and_blocks_other_recipients(tmp_path):
     assert any(e.status is CallStatus.BLOCKED and e.tool == "notify" for e in trace.events)
 
 
+def test_note_subject_is_built_in_code_not_taken_from_the_caller(tmp_path):
+    r, trace, out = _local_run(tmp_path, "Registration closes {day}.",
+                               {"field": "deadline", "label": "registration", "quote": "Registration closes {day}",
+                                "zone_note": "not stated", "speaker": None})
+    r.run()
+    res = r._notify("owner@example.org", "Submission due 1 Jan 2099 (unverified)")
+    text = (out / res["path"]).read_text(encoding="utf-8")
+    subject = next(l for l in text.splitlines() if l.startswith("Subject: "))
+    assert subject == "Subject: Deadline Desk: 1 verified deadline(s) due within 14 days"
+    assert "2099" not in text
+
+
 def test_cli_mock_uses_recorded_planner_and_fixed_switch(tmp_path, capsys):
     assert main(["run", "--mock", "--no-monitor", "--out", str(tmp_path / "a")]) == 0
     out = capsys.readouterr().out
