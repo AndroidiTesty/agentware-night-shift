@@ -69,3 +69,37 @@ def test_real_client_needs_key_and_never_echoes_it(monkeypatch):
 
 def test_price():
     assert price("claude-haiku-5-5", 1_000_000, 1_000_000) == 0.6
+
+
+def test_env_file_sets_missing_variables_and_never_overrides(tmp_path, monkeypatch, capsys):
+    from desk.llm import load_env_file
+    monkeypatch.delenv("DESK_TEST_KEY", raising=False)
+    monkeypatch.delenv("DESK_TEST_EMPTY", raising=False)
+    monkeypatch.setenv("DESK_TEST_SET", "from-shell")
+    env = tmp_path / ".env"
+    env.write_text('# comment\nexport DESK_TEST_KEY="sk-test-123"\nDESK_TEST_SET=from-file\n'
+                   "DESK_TEST_EMPTY=\nnot a line\n", encoding="utf-8")
+    assert load_env_file(env) == ["DESK_TEST_KEY"]
+    import os
+    assert os.environ["DESK_TEST_KEY"] == "sk-test-123"
+    assert os.environ["DESK_TEST_SET"] == "from-shell"
+    assert "DESK_TEST_EMPTY" not in os.environ
+    assert load_env_file(tmp_path / "missing.env") == []
+    out = capsys.readouterr()
+    assert "sk-test-123" not in out.out + out.err
+    monkeypatch.delenv("DESK_TEST_KEY")
+
+
+def test_live_client_reads_env_file_from_working_folder(tmp_path, monkeypatch):
+    from desk import cli
+    from desk.llm import LLMError
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("ANTHROPIC_API_KEY=sk-test-from-env-file\n", encoding="utf-8")
+    try:
+        cli._live_client()  # without the anthropic package this raises, after the key is set
+    except LLMError as exc:
+        assert "not set" not in str(exc)
+    import os
+    assert os.environ.get("ANTHROPIC_API_KEY") == "sk-test-from-env-file"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")

@@ -38,7 +38,8 @@ def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
 
 def _live_client(model_env: str = "DESK_MODEL"):
     import os
-    from .llm import AnthropicClient
+    from .llm import AnthropicClient, load_env_file
+    load_env_file(Path.cwd() / ".env")  # never replaces a variable already set
     return AnthropicClient(model=os.environ.get(model_env) or None)
 
 

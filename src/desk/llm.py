@@ -1,7 +1,10 @@
 """LLM clients behind the ``LLMClient`` protocol (see contracts.py).
 
 - ``AnthropicClient``: the real model. Reads the key from the environment
-  only (``ANTHROPIC_API_KEY``); the key is never logged, traced or printed.
+  (``ANTHROPIC_API_KEY``); the key is never logged, traced or printed.
+- ``load_env_file``: before a live run the CLI copies ``KEY=value`` lines
+  from ``.env`` in the working folder into the environment, without
+  replacing a variable that is already set and without printing anything.
 - ``RecordedClient``: answers from a JSON file of recorded responses, keyed by
   ``purpose``, ``source_id`` and ``attempt``. No key, no network. Module C may
   replace it with a richer mock; anything implementing ``complete`` works.
@@ -33,6 +36,36 @@ def cache_price(model: str, read_tokens: int, write_tokens: int) -> float:
     """Cache reads bill at 0.1x the input rate, 5-minute cache writes at 1.25x."""
     pin, _ = PRICES.get(model, (4.00, 20.00))
     return (read_tokens * pin * 0.1 + write_tokens * pin * 1.25) / 1_000_000
+
+
+def load_env_file(path: Path | str = ".env") -> list[str]:
+    """Set variables from a ``.env`` file that are not set yet. Returns their names.
+
+    Format: ``KEY=value`` per line; blank lines, ``#`` comments and an
+    ``export`` prefix are allowed, surrounding quotes are removed. An empty
+    value sets nothing. A variable already in the environment is never
+    replaced. Nothing is printed, so a key cannot end up on screen.
+    """
+    p = Path(path)
+    if not p.is_file():
+        return []
+    names = []
+    for line in p.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[len("export "):].strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if not key.isidentifier() or not value or key in os.environ:
+            continue
+        os.environ[key] = value
+        names.append(key)
+    return names
 
 
 class LLMError(Exception):
