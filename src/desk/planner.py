@@ -181,8 +181,11 @@ class PlannerRunner(Runner):
                 results = []
                 for block in content[1 if step.text else 0:]:
                     self._checkpoint()
-                    out, is_error = self._call(block["name"], block["input"])
                     self.steps += 1
+                    self.emit(te.decided(self.run_id, "step",
+                                         f"step {self.steps} · turn {turn} · {block['name']}",
+                                         step=self.steps, turn=turn, tool=block["name"]))
+                    out, is_error = self._call(block["name"], block["input"])
                     self.limits.charge(steps=1)
                     body = json.dumps(out, ensure_ascii=False)
                     if len(body) > MAX_RESULT_CHARS:
@@ -298,35 +301,44 @@ class PlannerRunner(Runner):
         return self.drafts[cid]
 
     def _t_verify_quote(self, candidate_ids: list[str]) -> dict[str, Any]:
+        """Check, then keep the result at once: a run stopped later still leaves
+        every checked fact in the library (append-only, so nothing is lost)."""
         out = []
+        touched: set[str] = set()
         for cid in candidate_ids:
             try:
                 d = self._draft_for(cid)
             except _ToolError as exc:
                 out.append({"id": cid, "error": str(exc)})
                 continue
+            touched.add(d.record_id)
             out.append({"id": cid, "record_id": d.record_id, "status": d.status.value, "reason": d.reason})
-        return {"results": out}
+        return {"results": out, "stored_now": self._store_records(touched)}
 
-    def _t_library_write(self, candidate_ids: list[str]) -> dict[str, Any]:
+    def _store_records(self, record_ids: set[str]) -> list[dict[str, Any]]:
+        """Merge every draft of these records seen in this run and append what is new."""
         by_src: dict[str, list[RecordVersion]] = {}
         srcs: dict[str, Source] = {}
-        errors = []
-        for cid in dict.fromkeys(candidate_ids):
-            try:
-                d = self._draft_for(cid)
-            except _ToolError as exc:
-                errors.append(str(exc))
-                continue
-            src = self.cands[cid][1]
-            srcs[src.id] = src
-            by_src.setdefault(src.id, []).append(d)
+        for cid, d in self.drafts.items():
+            if d.record_id in record_ids:
+                src = self.cands[cid][1]
+                srcs[src.id] = src
+                by_src.setdefault(src.id, []).append(d)
         stored = []
         for sid, drafts in by_src.items():
-            for v in self._store_drafts(srcs[sid], drafts):
+            for v in self._store_drafts(srcs[sid], drafts, quiet=True):
                 stored.append({"record_id": v.record_id, "version": v.version, "status": v.status.value,
                                "value": v.value, "reason": v.reason})
-        return {"stored": stored, "errors": errors}
+        return stored
+
+    def _t_library_write(self, candidate_ids: list[str]) -> dict[str, Any]:
+        errors, touched = [], set()
+        for cid in dict.fromkeys(candidate_ids):
+            try:
+                touched.add(self._draft_for(cid).record_id)
+            except _ToolError as exc:
+                errors.append(str(exc))
+        return {"stored": self._store_records(touched), "errors": errors}
 
     def _t_ask_question(self, record_id: str, question: str) -> dict[str, Any]:
         q = " ".join(str(question).split())[:400]

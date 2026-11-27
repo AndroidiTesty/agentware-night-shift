@@ -80,6 +80,7 @@ class MonitorState:
     sources_started: list[str] = field(default_factory=list)
     events: int = 0
     tool_calls: int = 0
+    steps: int = 0  # charged steps, from decided/step events (runner)
     human_inputs: int = 0
     tokens: int = 0
     cost_usd: float = 0.0
@@ -96,6 +97,8 @@ class MonitorState:
         self.events += 1
         now = time.monotonic()
         sid = str(e.data.get("source_id") or "")
+        if e.type == EventType.DECIDED and e.data.get("kind") == "step":
+            self.steps = int(e.data.get("step") or 0)
         if e.type == EventType.RUN_START:
             d = e.data
             self.run_id, self.trigger = e.run_id, d.get("trigger", "")
@@ -202,7 +205,7 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
                     "error": "bold red"}.get(state.status, "dim")
     head.add_row(run, Text(state.status.upper(), style=status_style))
     n_src = len(state.sources_started)
-    step = f"step {n_src}/{state.max_steps or '?'}"
+    step = f"step {state.steps or n_src}/{state.max_steps or '?'}"
     src = f"source {n_src}/{state.sources_total or '?'}"
     cap = f" of ${state.max_usd:.2f}" if state.max_usd else ""
     head.add_row(Text(f"{step} · {src} · {state.tool_calls} calls", style="bold"),

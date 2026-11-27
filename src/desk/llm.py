@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .contracts import LLMRequest, LLMResponse
 
-DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 # USD per 1M tokens (input, output). Unknown models are priced at the highest
 # listed rate so the USD limit errs on the safe side.
 PRICES = {

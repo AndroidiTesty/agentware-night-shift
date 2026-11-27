@@ -89,3 +89,15 @@ def test_planner_without_brief_gets_one_from_runner(tmp_path):
 def test_parse_step_tolerates_garbage():
     assert parse_step("not json").calls == []
     assert parse_step(json.dumps({"text": "x", "tool_calls": [{"name": "fetch", "input": {}}]})).calls
+
+
+def test_stop_after_verify_keeps_checked_facts(tmp_path):
+    with sandbox(only={"t01-contest", "t11-conflict"}) as sb:
+        r, trace = make(sb, tmp_path, SCRIPT, limits=RunLimits(max_steps=6))
+        res = r.run()
+    assert res.status is RunStatus.STOPPED  # stopped before any library_write call
+    latest = {rec.record_id: rec.latest for rec in r.library.records()}
+    assert latest["t01-contest:deadline:submission-deadline"].status is RecordStatus.VERIFIED
+    assert latest["t11-conflict:deadline:submission-deadline"].status is RecordStatus.DISPUTED
+    steps = [e.data["step"] for e in trace.events if e.data.get("kind") == "step"]
+    assert steps == [1, 2, 3, 4, 5, 6]

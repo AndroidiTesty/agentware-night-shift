@@ -108,6 +108,7 @@ class Runner:
         self.notes: list[str] = []
         self.questions: list[str] = []
         self.touched: set[str] = set()
+        self.noted: set[str] = set()
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
         if self.fetcher is None:
@@ -172,6 +173,8 @@ class Runner:
             for item in items:
                 self._checkpoint()
                 self.steps += 1
+                self.emit(te.decided(self.run_id, "step", f"step {self.steps} · {item.source_id}",
+                                     item.source_id, step=self.steps, tool="source"))
                 try:
                     self._process(item)
                 except StopRun:
@@ -293,12 +296,15 @@ class Runner:
     def _store(self, src: Source, candidates: list[Candidate]) -> list[RecordVersion]:
         return self._store_drafts(src, [self._draft(c, src) for c in candidates])
 
-    def _store_drafts(self, src: Source, drafts_in: list[RecordVersion]) -> list[RecordVersion]:
-        """Merge drafts per record and append what is new. Returns the latest per record."""
+    def _store_drafts(self, src: Source, drafts_in: list[RecordVersion],
+                      quiet: bool = False) -> list[RecordVersion]:
+        """Merge drafts per record and append what is new. Returns the latest per record.
+        ``quiet``: the same drafts may be stored again later in this run; no repeat notes."""
         groups: dict[str, list[RecordVersion]] = {}
         stored_out: list[RecordVersion] = []
         for d in drafts_in:
-            if d.status is RecordStatus.UNVERIFIED:
+            if d.status is RecordStatus.UNVERIFIED and not (quiet and d.record_id in self.noted):
+                self.noted.add(d.record_id)
                 self.emit(te.decided(self.run_id, "unverified", f"{d.record_id} · {d.reason}",
                                      src.id, excerpt=d.quote))
             groups.setdefault(d.record_id, []).append(d)
@@ -306,14 +312,15 @@ class Runner:
             self._checkpoint()
             draft = merge_drafts(drafts)
             draft = replace(draft, version=0, prev_version=None)
-            if draft.status is RecordStatus.DISPUTED:
+            prev = self.library.latest(rid)
+            if draft.status is RecordStatus.DISPUTED and rid not in self.questions:
                 self.emit(te.decided(self.run_id, "disputed", f"{rid} · {draft.reason} · question written",
                                      src.id))
                 self.questions.append(rid)
-            prev = self.library.latest(rid)
             if draft.same_fact(prev):
-                self.emit(te.decided(self.run_id, "unchanged", f"{rid} · unchanged since v{prev.version}",
-                                     src.id))
+                if not (quiet and prev.run_id == self.run_id):
+                    self.emit(te.decided(self.run_id, "unchanged",
+                                         f"{rid} · unchanged since v{prev.version}", src.id))
                 self.touched.add(rid)
                 stored_out.append(prev)
                 continue
