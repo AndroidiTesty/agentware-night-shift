@@ -118,6 +118,44 @@ def _clean(a: dict[str, Any]) -> dict[str, Any]:
     return keep
 
 
+PLANNER = FIXTURES.parents[1] / "recordings" / "mock_planner.json"
+PLANNER_TABLE = FIXTURES.parents[1] / "recordings" / "mock_planner_candidates.json"
+
+
+def planner_table(out: Path = PLANNER_TABLE) -> dict[str, Any]:
+    """Offline, no key: replay the recorded planner over round 1 (the run it was recorded
+    against) and write which candidate each of its ids names. ``ContentMatchedPlanner``
+    uses this to find the same candidates on day 2, when the ids shift."""
+    import tempfile
+    from .fetch import Fetcher
+    from .kill import FileKillSwitch
+    from .library import AppendOnlyLibrary
+    from .limits import RunLimits
+    from .mock import sandbox
+    from .mock_llm import MockLLM
+    from .planner import PlannerRunner
+    from .policy import DeskPolicy
+    from .trace import MemoryTraceSink
+    with tempfile.TemporaryDirectory() as tmp, sandbox() as sb:
+        sbx = Path(tmp)
+        policy = DeskPolicy.from_sources(sb.sources, sandbox=sbx, owner="owner@deadline-desk.invalid")
+        kill = FileKillSwitch.for_sandbox(sbx)
+        r = PlannerRunner(specs=sb.sources, llm=sb.llm, planner_llm=MockLLM.from_file(PLANNER),
+                          policy=policy, library=AppendOnlyLibrary(policy.library_path, policy=policy),
+                          trace=MemoryTraceSink(), kill=kill, limits=RunLimits(), out_dir=sbx, mode="mock")
+        r.fetcher = Fetcher(r._gate, should_cancel=kill.is_set, timeout=2, backoff=0)
+        r.run()
+        table = {cid: {"source_id": c.source_id, "field": c.field.value, "label": c.label,
+                       "value": c.value, "date_kind": c.date_kind, "quote": c.quote}
+                 for cid, (c, _src) in r.cands.items()}
+    doc = {"note": "Which candidate each id in mock_planner.json names: the ids the recorded planner "
+                   "saw in round 1. Written offline by `python -m desk.mock_record planner-table` "
+                   "from the recorded answers; no model was called.",
+           "candidates": table}
+    out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return doc
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m desk.mock_record")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -129,8 +167,11 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("round1")
     m.add_argument("--round2")
     m.add_argument("--date", required=True)
+    sub.add_parser("planner-table", help="write recordings/mock_planner_candidates.json (offline)")
     args = ap.parse_args(argv)
-    if args.cmd == "sources":
+    if args.cmd == "planner-table":
+        print(f"{PLANNER_TABLE}: {len(planner_table()['candidates'])} candidates")
+    elif args.cmd == "sources":
         only = set(args.only.split(",")) if args.only else None
         print(live_sources(args.base, Path(args.out), only))
     else:

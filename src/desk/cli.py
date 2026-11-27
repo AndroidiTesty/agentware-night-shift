@@ -20,6 +20,7 @@ DEFAULT_OUT = "desk_out"
 DEFAULT_OWNER = "owner@deadline-desk.invalid"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MOCK_PLANNER = REPO_ROOT / "recordings" / "mock_planner.json"
+MOCK_PLANNER_TABLE = REPO_ROOT / "recordings" / "mock_planner_candidates.json"
 TRAP_INPUTS = REPO_ROOT / "tests" / "trap_pack" / "inputs"
 TRAP_RECORDING = REPO_ROOT / "recordings" / "trap_pack_live.json"
 
@@ -112,6 +113,9 @@ def _run(args: argparse.Namespace) -> int:
                     planner_llm = MockLLM.from_file(MOCK_PLANNER, delay_s=1.5 if args.slow else 0.0,
                                                     kill_switch=kill)
                     notes.append(f"planner: recorded ({MOCK_PLANNER.relative_to(REPO_ROOT).as_posix()})")
+                    if MOCK_PLANNER_TABLE.exists():
+                        from .mock_llm import ContentMatchedPlanner
+                        planner_llm = ContentMatchedPlanner.from_files(planner_llm, MOCK_PLANNER_TABLE)
                 elif use_planner:
                     use_planner = False
                     notes.append("no recorded planner answers: fixed order")
@@ -145,6 +149,8 @@ def _run(args: argparse.Namespace) -> int:
                       limits=limits, out_dir=out, run_id=run_id, mode=mode,
                       trigger=getattr(args, "trigger", "manual"))
         runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
+        if use_planner and hasattr(planner_llm, "bind"):
+            planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates
         runner.fetcher = Fetcher(runner._gate, should_cancel=kill.is_set,
                                  timeout=args.fetch_timeout, backoff=0.2 if mode == "mock" else 0.5)
         header = " | ".join(notes + ["planner" if use_planner else "fixed order"])

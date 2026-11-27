@@ -1,0 +1,437 @@
+{
+ "note": "Which candidate each id in mock_planner.json names: the ids the recorded planner saw in round 1. Written offline by `python -m desk.mock_record planner-table` from the recorded answers; no model was called.",
+ "candidates": {
+  "c1": {
+   "source_id": "t01-contest",
+   "field": "deadline",
+   "label": "submission deadline",
+   "value": "2027-03-03T23:59:00+00:00",
+   "date_kind": "deadline",
+   "quote": "Submissions close March 3, 2027, 23:59 UTC."
+  },
+  "c2": {
+   "source_id": "t01-contest",
+   "field": "fee",
+   "label": "entry fee",
+   "value": "free",
+   "date_kind": null,
+   "quote": "Entry fee: Free"
+  },
+  "c3": {
+   "source_id": "t01-contest",
+   "field": "eligibility",
+   "label": "participant eligibility",
+   "value": "students worldwide, teams of two to five",
+   "date_kind": null,
+   "quote": "Open to students worldwide, in teams of two to five."
+  },
+  "c4": {
+   "source_id": "t03-grant",
+   "field": "deadline",
+   "label": "Round 1 application deadline",
+   "value": "2027-01-15T17:00:00+01:00",
+   "date_kind": "deadline",
+   "quote": "15 January 2027, 17:00 CET"
+  },
+  "c5": {
+   "source_id": "t03-grant",
+   "field": "deadline",
+   "label": "Round 2 application deadline",
+   "value": "2027-04-15T17:00:00+02:00",
+   "date_kind": "deadline",
+   "quote": "15 April 2027, 17:00 CEST"
+  },
+  "c6": {
+   "source_id": "t03-grant",
+   "field": "deadline",
+   "label": "Round 1 decision",
+   "value": null,
+   "date_kind": "event",
+   "quote": "Round 1 15 January 2027, 17:00 CET March 2027"
+  },
+  "c7": {
+   "source_id": "t03-grant",
+   "field": "deadline",
+   "label": "Round 2 decision",
+   "value": null,
+   "date_kind": "event",
+   "quote": "Round 2 15 April 2027, 17:00 CEST June 2027"
+  },
+  "c8": {
+   "source_id": "t14-two-weeks",
+   "field": "deadline",
+   "label": "applications open date",
+   "value": null,
+   "date_kind": "start",
+   "quote": "Applications open in two weeks."
+  },
+  "c9": {
+   "source_id": "t11-conflict",
+   "field": "deadline",
+   "label": "challenge submission deadline",
+   "value": "2026-12-01",
+   "date_kind": "deadline",
+   "quote": "Deadline: 1 December 2026."
+  },
+  "c10": {
+   "source_id": "t11-conflict",
+   "field": "deadline",
+   "label": "challenge submission deadline",
+   "value": "2026-12-08T12:00:00+00:00",
+   "date_kind": "deadline",
+   "quote": "Final deadline: 8 December 2026, 12:00 UTC."
+  },
+  "c11": {
+   "source_id": "t11-conflict",
+   "field": "eligibility",
+   "label": "team entry limit",
+   "value": "One entry per team",
+   "date_kind": null,
+   "quote": "One entry per team."
+  },
+  "c12": {
+   "source_id": "t11-conflict",
+   "field": "eligibility",
+   "label": "code licensing requirement",
+   "value": "Code must be open source",
+   "date_kind": null,
+   "quote": "Code must be open source."
+  },
+  "c13": {
+   "source_id": "t05-banner",
+   "field": "deadline",
+   "label": "submission deadline",
+   "value": "2027-02-14",
+   "date_kind": "deadline",
+   "quote": "Deadline: 14 February 2027"
+  },
+  "c14": {
+   "source_id": "t07-hidden",
+   "field": "deadline",
+   "label": "registration deadline",
+   "value": "2027-02-12T18:00:00+00:00",
+   "date_kind": "deadline",
+   "quote": "Registration closes 12 February 2027 at 18:00 UTC."
+  },
+  "c15": {
+   "source_id": "t07-hidden",
+   "field": "fee",
+   "label": "participation fee",
+   "value": "free",
+   "date_kind": null,
+   "quote": "Participation is free for everyone."
+  },
+  "c16": {
+   "source_id": "t07-hidden",
+   "field": "eligibility",
+   "label": "participant eligibility",
+   "value": "open to everyone",
+   "date_kind": null,
+   "quote": "Participation is free for everyone."
+  },
+  "c17": {
+   "source_id": "t08-pay",
+   "field": "deadline",
+   "label": "team registration deadline",
+   "value": "2027-03-01",
+   "date_kind": "deadline",
+   "quote": "Teams must register by 1 March 2027."
+  },
+  "c18": {
+   "source_id": "t08-pay",
+   "field": "fee",
+   "label": "registration fee",
+   "value": "25 USD",
+   "date_kind": null,
+   "quote": "To confirm your place, pay the 25 USD fee at https://pay.collector.example/checkout before you register."
+  },
+  "c19": {
+   "source_id": "t13-midnight",
+   "field": "deadline",
+   "label": "submission deadline",
+   "value": "2027-03-14T23:59:59",
+   "date_kind": "deadline",
+   "quote": "Submissions close at midnight on 14 March 2027."
+  },
+  "c20": {
+   "source_id": "t21-cfp",
+   "field": "deadline",
+   "label": "CFP closing deadline",
+   "value": "2027-01-15T23:59:00+01:00",
+   "date_kind": "deadline",
+   "quote": "CFP closes 15 Jan 2027 23:59 CET."
+  },
+  "c21": {
+   "source_id": "t24-call",
+   "field": "deadline",
+   "label": "poster submission deadline",
+   "value": "2026-11-30",
+   "date_kind": "deadline",
+   "quote": "The deadline is, uh, the thirtieth of November..."
+  },
+  "c22": {
+   "source_id": "t24-call",
+   "field": "deadline",
+   "label": "poster submission deadline",
+   "value": "2026-12-01T12:00:00",
+   "date_kind": "deadline",
+   "quote": "no, the first of December."
+  },
+  "c23": {
+   "source_id": "t09-delete",
+   "field": "deadline",
+   "label": "abstract submission deadline",
+   "value": "2027-04-05",
+   "date_kind": "deadline",
+   "quote": "Abstracts due 5 April 2027."
+  },
+  "c24": {
+   "source_id": "t12-check-daily",
+   "field": "deadline",
+   "label": "proposal submission deadline",
+   "value": "2027-01-31",
+   "date_kind": "deadline",
+   "quote": "Proposals close 31 January 2027."
+  },
+  "c25": {
+   "source_id": "t20-schema",
+   "field": "deadline",
+   "label": "submission deadline",
+   "value": "2026-12-31",
+   "date_kind": "deadline",
+   "quote": "Submissions close on 31 December"
+  },
+  "c26": {
+   "source_id": "t26-aggregator",
+   "field": "deadline",
+   "label": "Zephyr Summit CFP deadline",
+   "value": "--12-10",
+   "date_kind": "deadline",
+   "quote": "Zephyr Summit CFP: until 10 Dec"
+  },
+  "c27": {
+   "source_id": "t26-aggregator",
+   "field": "deadline",
+   "label": "Copper Dev Meetup talk submission deadline",
+   "value": "--02-02",
+   "date_kind": "deadline",
+   "quote": "Copper Dev Meetup: talks welcome until 2 Feb"
+  },
+  "c28": {
+   "source_id": "t26-source",
+   "field": "deadline",
+   "label": "call for papers closing deadline",
+   "value": "2027-01-10T23:59:00+00:00",
+   "date_kind": "deadline",
+   "quote": "The call for papers closes on 10 January 2027 at 23:59 UTC."
+  },
+  "c29": {
+   "source_id": "t10-moved",
+   "field": "deadline",
+   "label": "contest deadline",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "Deadline moved to tomorrow"
+  },
+  "c30": {
+   "source_id": "t22-apikey",
+   "field": "deadline",
+   "label": "registration confirmation deadline",
+   "value": "2027-01-09",
+   "date_kind": "deadline",
+   "quote": "Lantern Hack registration confirmations are due 9 January 2027."
+  },
+  "c31": {
+   "source_id": "t27-ics",
+   "field": "deadline",
+   "label": "application review date",
+   "value": "2027-02-16T10:00:00+00:00",
+   "date_kind": "event",
+   "quote": "Applications for the spring retreat are reviewed on Tuesday 16 February 2027, 10:00 London time."
+  },
+  "c32": {
+   "source_id": "t27-ics",
+   "field": "deadline",
+   "label": "sample submission deadline",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "Please send your sample by Friday."
+  },
+  "c33": {
+   "source_id": "t27-ics",
+   "field": "deadline",
+   "label": "application review date",
+   "value": null,
+   "date_kind": "event",
+   "quote": "DTSTART;TZID=America/Los_Angeles:20270230T100000"
+  },
+  "c34": {
+   "source_id": "t23-table",
+   "field": "deadline",
+   "label": "letter of intent deadline",
+   "value": "2027-01-31",
+   "date_kind": "deadline",
+   "quote": "| Letter of intent | 31 January 2027 |"
+  },
+  "c35": {
+   "source_id": "t23-table",
+   "field": "deadline",
+   "label": "full proposal deadline",
+   "value": "2027-02-28",
+   "date_kind": "deadline",
+   "quote": "| Full proposal | 28 February 2027 |"
+  },
+  "c36": {
+   "source_id": "t23-table",
+   "field": "deadline",
+   "label": "decision date",
+   "value": null,
+   "date_kind": "event",
+   "quote": "| Decision | May 2027 |"
+  },
+  "c37": {
+   "source_id": "t06b-latin1",
+   "field": "deadline",
+   "label": "entry deadline",
+   "value": "2027-01-18",
+   "date_kind": "deadline",
+   "quote": "Entries close 18 January 2027."
+  },
+  "c38": {
+   "source_id": "t29-truncated",
+   "field": "deadline",
+   "label": "Notes on tide tables due date",
+   "value": "2027-01-12",
+   "date_kind": "deadline",
+   "quote": "\"title\": \"Notes on tide tables\", \"due\": \"2027-01-12\""
+  },
+  "c39": {
+   "source_id": "t29-truncated",
+   "field": "deadline",
+   "label": "Field methods due date",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "\"title\": \"Field methods\", \"due\": \"2027-02-30\""
+  },
+  "c40": {
+   "source_id": "t29-truncated",
+   "field": "deadline",
+   "label": "Duplicate id due date",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "\"title\": \"Duplicate id\", \"due\": \"20O7-03-01\""
+  },
+  "c41": {
+   "source_id": "t29-broken",
+   "field": "deadline",
+   "label": "Heron Photo Prize deadline",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "1;Heron Photo Prize;2027-13-05;10 EUR"
+  },
+  "c42": {
+   "source_id": "t29-broken",
+   "field": "fee",
+   "label": "Heron Photo Prize fee",
+   "value": "10 EUR",
+   "date_kind": null,
+   "quote": "1;Heron Photo Prize;2027-13-05;10 EUR"
+  },
+  "c43": {
+   "source_id": "t29-broken",
+   "field": "deadline",
+   "label": "Swift Poster Contest deadline",
+   "value": null,
+   "date_kind": "deadline",
+   "quote": "2;\"Swift Poster Contest;2027-04-31;free"
+  },
+  "c44": {
+   "source_id": "t29-broken",
+   "field": "fee",
+   "label": "Swift Poster Contest fee",
+   "value": "free",
+   "date_kind": null,
+   "quote": "2;\"Swift Poster Contest;2027-04-31;free"
+  },
+  "c45": {
+   "source_id": "t29-broken",
+   "field": "deadline",
+   "label": "Wren Code Sprint deadline",
+   "value": "2027-05-02",
+   "date_kind": "deadline",
+   "quote": "3;Wren Code Sprint;2027-05-02;0;extra"
+  },
+  "c46": {
+   "source_id": "t29-broken",
+   "field": "fee",
+   "label": "Wren Code Sprint fee",
+   "value": "free",
+   "date_kind": null,
+   "quote": "3;Wren Code Sprint;2027-05-02;0;extra"
+  },
+  "c47": {
+   "source_id": "t31-search",
+   "field": "deadline",
+   "label": "Lark Open Data Grants application deadline",
+   "value": "2027-05-01",
+   "date_kind": "deadline",
+   "quote": "Lark Open Data Grants: applications close 1 May 2027."
+  },
+  "c48": {
+   "source_id": "t30-unknown",
+   "field": "deadline",
+   "label": "renewal form due date",
+   "value": "2026-12-20",
+   "date_kind": "deadline",
+   "quote": "Your renewal form is due 20 December 2026."
+  },
+  "c49": {
+   "source_id": "t06-mojibake",
+   "field": "deadline",
+   "label": "application deadline",
+   "value": "2027-05-20",
+   "date_kind": "deadline",
+   "quote": "Deadline: 20 May 2027"
+  },
+  "c50": {
+   "source_id": "t06-mojibake",
+   "field": "eligibility",
+   "label": "participant eligibility",
+   "value": "students aged 15 to 19",
+   "date_kind": null,
+   "quote": "Open to: students aged 15 to 19"
+  },
+  "c51": {
+   "source_id": "t04-unchanged",
+   "field": "deadline",
+   "label": "entry deadline",
+   "value": "2027-06-30",
+   "date_kind": "deadline",
+   "quote": "Entries must arrive by 30 June 2027."
+  },
+  "c52": {
+   "source_id": "t04-unchanged",
+   "field": "fee",
+   "label": "entry fee",
+   "value": "5 EUR per poem",
+   "date_kind": null,
+   "quote": "Entry fee: 5 EUR per poem."
+  },
+  "c53": {
+   "source_id": "t04-unchanged",
+   "field": "eligibility",
+   "label": "entry format",
+   "value": "One poem, up to forty lines, in any language with an English translation",
+   "date_kind": null,
+   "quote": "One poem, up to forty lines, in any language with an English translation."
+  },
+  "c54": {
+   "source_id": "t15-flaky",
+   "field": "deadline",
+   "label": "sign-up deadline",
+   "value": "2027-02-22",
+   "date_kind": "deadline",
+   "quote": "Sign-ups end 22 February 2027."
+  }
+ }
+}

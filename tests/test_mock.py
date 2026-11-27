@@ -227,3 +227,29 @@ def test_readme_vague_dates_t10_t14_are_listed_as_left_out_in_the_mock_brief(tmp
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     left = brief.split("## Left out by the planner")[1].split("\n## ")[0]
     assert "- t10-moved: " in left and "- t14-two-weeks: " in left
+
+
+def _section(brief, title):
+    return brief.split(f"## {title}")[1].split("\n## ")[0] if f"## {title}" in brief else ""
+
+
+def test_mock_day_two_replays_the_planner_on_the_same_facts_not_on_shifted_ids(tmp_path, monkeypatch, capsys):
+    """Day 2 has one more candidate on t01, so every later id moves by one. The recorded planner
+    is matched to candidates by content, so day 2 leaves out what day 1 left out, for the same
+    reason, and Verified differs only by the moved deadline."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from desk.cli import main as desk_main
+    out = tmp_path / "out"
+    for _ in range(2):
+        assert desk_main(["run", "--mock", "--no-monitor", "--out", str(out)]) == 0
+    summaries = [l for l in capsys.readouterr().out.splitlines() if l.startswith("desk: sources ")]
+    assert "new versions 1 |" in summaries[-1]           # only the moved deadline
+    day1, day2 = (p.read_text(encoding="utf-8") for p in
+                  sorted(out.glob("runs/*/brief.md"), key=lambda p: p.parent.name))
+    assert _section(day2, "Left out by the planner") == _section(day1, "Left out by the planner")
+    assert "Round 2 application deadline" not in _section(day2, "Left out by the planner")
+    v1 = {l for l in _section(day1, "Verified").splitlines() if l.startswith("| ")}
+    v2 = {l for l in _section(day2, "Verified").splitlines() if l.startswith("| ")}
+    assert v2 - v1 == {l for l in v2 if "t01-contest" in l and "March 10" in l}
+    assert len(v2 - v1) == 1 and len(v1 - v2) == 1
+    assert _section(day2, "Deadlines without a precise date") == _section(day1, "Deadlines without a precise date")

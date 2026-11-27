@@ -131,3 +131,91 @@ class RecordingLLM:
         p.write_text(json.dumps({"model": f"recorded from {self.model}", "answers": self.answers},
                                 ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return p
+
+
+class ContentMatchedPlanner:
+    """Replays a recorded planner when the extraction differs from the recorded run (mock day 2).
+
+    The recorded planner names candidates by the ids of the run it was recorded in (``c1``,
+    ``c2``, ...). Those ids are given out in extraction order, so one extra candidate on a
+    changed page shifts every later id and the replay would skip or keep the wrong facts.
+    This wrapper maps each recorded id to the current candidate with the same content:
+    same source and field, then (1) same value and quote, (2) same quote, (3) same value and
+    date kind, (4) same quote shape (numbers and months masked, so a moved date is found).
+    A recorded id with no match is dropped. A current candidate that no recorded id matches
+    (new on this page) joins the verify_quote and library_write calls of its source, never a
+    skip. ``table`` maps recorded ids to their content (``recordings/mock_planner_candidates.json``);
+    ``bind(cands)`` gives the live mapping ``id -> (Candidate, Source)`` of the runner."""
+
+    def __init__(self, inner: LLMClient, table: dict[str, dict[str, Any]]) -> None:
+        self.inner = inner
+        self.table = table
+        self.model = getattr(inner, "model", "")
+        self.name = getattr(inner, "name", "mock")
+        self._cands: dict[str, Any] | None = None
+
+    @property
+    def calls(self) -> list[LLMRequest]:
+        return getattr(self.inner, "calls", [])
+
+    def bind(self, cands: dict[str, Any]) -> None:
+        self._cands = cands
+
+    @classmethod
+    def from_files(cls, inner: LLMClient, table_path: str | Path) -> "ContentMatchedPlanner":
+        d = json.loads(Path(table_path).read_text(encoding="utf-8"))
+        return cls(inner, d["candidates"])
+
+    def _mapping(self) -> tuple[dict[str, str], set[str]]:
+        from .library import quote_shape
+        from .verify import normalize
+        cur = {cid: c for cid, (c, _src) in (self._cands or {}).items()}
+        used: set[str] = set()
+        out: dict[str, str] = {}
+        tests = (
+            lambda r, c: str(r["value"]) == str(c.value) and normalize(r["quote"]) == normalize(c.quote),
+            lambda r, c: normalize(r["quote"]) == normalize(c.quote),
+            lambda r, c: str(r["value"]) == str(c.value) and r.get("date_kind") == c.date_kind,
+            lambda r, c: quote_shape(r["quote"]) == quote_shape(c.quote),
+        )
+        for test in tests:
+            for rid, r in self.table.items():
+                if rid in out:
+                    continue
+                for cid, c in cur.items():
+                    if cid not in used and c.source_id == r["source_id"] and \
+                            c.field.value == r["field"] and test(r, c):
+                        out[rid] = cid
+                        used.add(cid)
+                        break
+        new = {cid for cid in cur if cid not in used}
+        return out, new
+
+    def _remap(self, call: dict[str, Any], mapping: dict[str, str], new: set[str]) -> None:
+        inp = call.get("input") or {}
+        ids = inp.get("candidate_ids")
+        if not isinstance(ids, list):
+            return
+        mapped = [mapping[i] for i in ids if i in mapping]
+        if call.get("name") in ("verify_quote", "library_write"):
+            sources = {self._cands[m][0].source_id for m in mapped}
+            mapped += sorted((n for n in new if self._cands[n][0].source_id in sources),
+                             key=lambda n: int(n[1:]) if n[1:].isdigit() else 0)
+        inp["candidate_ids"] = list(dict.fromkeys(mapped))
+
+    def complete(self, request: LLMRequest) -> LLMResponse:
+        resp = self.inner.complete(request)
+        if self._cands is None or request.purpose != "plan":
+            return resp
+        try:
+            d = json.loads(resp.text)
+            calls = d.get("tool_calls", [])
+        except (ValueError, AttributeError):
+            return resp
+        if not any(isinstance((c.get("input") or {}).get("candidate_ids"), list) for c in calls):
+            return resp
+        mapping, new = self._mapping()
+        for c in calls:
+            self._remap(c, mapping, new)
+        from dataclasses import replace
+        return replace(resp, text=json.dumps(d, ensure_ascii=False))
