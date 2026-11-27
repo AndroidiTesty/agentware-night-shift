@@ -137,7 +137,8 @@ def _run(args: argparse.Namespace) -> int:
         policy = DeskPolicy.from_sources(specs, sandbox=out, owner=args.owner or owner or DEFAULT_OWNER)
         library = AppendOnlyLibrary(policy.library_path, policy=policy)
         limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
-        trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl")))
+        trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl"),
+                                                   roots=(Path.cwd(), out)))
         common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
                       limits=limits, out_dir=out, run_id=run_id, mode=mode,
                       trigger=getattr(args, "trigger", "manual"))
@@ -218,7 +219,7 @@ def _resume(args: argparse.Namespace) -> int:
         return 0
     reason = stop.read_text(encoding="utf-8", errors="replace").strip()[:200]
     stamp = utc_now().replace(":", "").replace("-", "").replace(".", "")[:15]
-    with JsonlTraceSink(out / "traces" / f"resume-{stamp}.jsonl") as sink:
+    with JsonlTraceSink(out / "traces" / f"resume-{stamp}.jsonl", roots=(Path.cwd(), out)) as sink:
         sink.emit(TraceEvent(f"resume-{stamp}", EventType.DECIDED,
                              "human cleared the kill switch (desk resume)",
                              data={"kind": "human_input", "action": "resume", "stop_file": str(stop),

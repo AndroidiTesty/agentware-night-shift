@@ -4,6 +4,11 @@ The sink assigns ``seq`` (1, 2, ...) and writes every event the moment it is
 emitted, so a killed run still leaves a readable trace up to its last event.
 Listeners (the live monitor) get each event after it is on disk.
 
+Paths in event data are stored relative: a file inside the working folder
+relative to it, a file inside the sandbox relative to the sandbox (posix
+form). Only a file outside both keeps its absolute path. A trace then
+carries no machine path or user name when it is shared.
+
 Payload conventions that replay and the monitor rely on are in
 ``desk.trace_events``; this module only stores and reads events.
 """
@@ -25,6 +30,42 @@ SECRET_ENV_VARS = ("ANTHROPIC_API_KEY", "DESK_API_KEY")
 REDACTED = "[redacted]"
 
 
+def _norm(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def relative_path(value: str, roots: Iterable[str | Path]) -> str:
+    """``value`` relative to the first root that contains it (posix form).
+
+    Anything that is not an absolute path inside one of ``roots`` (URLs,
+    text, relative paths, files elsewhere) comes back unchanged.
+    """
+    if not value or "\n" in value or len(value) > 1024 or "://" in value:
+        return value
+    if not os.path.isabs(value) or (os.name == "nt" and not os.path.splitdrive(value)[0]):
+        return value
+    full = _norm(value)
+    for root in roots:
+        base = _norm(str(root))
+        if full == base:
+            return "."
+        if full.startswith(base.rstrip("\\/") + os.sep):
+            return Path(os.path.relpath(os.path.abspath(value), os.path.abspath(str(root)))).as_posix()
+    return value
+
+
+def _relativize(obj: Any, roots: tuple[str, ...]) -> Any:
+    if isinstance(obj, str):
+        return relative_path(obj, roots)
+    if isinstance(obj, dict):
+        return {k: _relativize(v, roots) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_relativize(v, roots) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_relativize(v, roots) for v in obj)
+    return obj
+
+
 def _secret_values() -> list[str]:
     vals = []
     for name in SECRET_ENV_VARS:
@@ -35,9 +76,15 @@ def _secret_values() -> list[str]:
 
 
 class _BaseSink:
-    """Assigns seq, redacts secrets, calls listeners. Subclasses persist."""
+    """Assigns seq, makes paths relative, redacts secrets, calls listeners.
+    Subclasses persist.
 
-    def __init__(self) -> None:
+    ``roots``: folders paths are made relative to, in order (default: the
+    working folder). The CLI passes the working folder and the sandbox.
+    """
+
+    def __init__(self, roots: Iterable[str | Path] | None = None) -> None:
+        self._roots = tuple(str(r) for r in (roots if roots is not None else (Path.cwd(),)))
         self._lock = threading.Lock()
         self._seq = 0
         self._listeners: list[Listener] = []
@@ -61,6 +108,8 @@ class _BaseSink:
             else:
                 self._seq += 1
                 event = dataclasses.replace(event, seq=self._seq)
+            if self._roots and event.data:
+                event = dataclasses.replace(event, data=_relativize(event.data, self._roots))
             line = json.dumps(event.to_dict(), ensure_ascii=False, default=str)
             for s in self._secrets:
                 if s in line:
@@ -90,8 +139,9 @@ class _BaseSink:
 class JsonlTraceSink(_BaseSink):
     """Append-only JSONL file. Each line is flushed (and optionally fsynced)."""
 
-    def __init__(self, path: str | Path, *, fsync: bool = False) -> None:
-        super().__init__()
+    def __init__(self, path: str | Path, *, fsync: bool = False,
+                 roots: Iterable[str | Path] | None = None) -> None:
+        super().__init__(roots)
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if self.path.exists():  # continue numbering, never rewrite old lines

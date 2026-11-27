@@ -90,3 +90,38 @@ def test_event_builders_roundtrip_through_jsonl(tmp_path):
     assert Source.from_dict(back[1].data["source"]) == src
     assert RecordVersion.from_dict(back[7].data["version"]) == stored
     assert all(e.data.get("source_id") == "s1" for e in back[1:8] if e.type != EventType.COST)
+
+
+def test_trace_stores_paths_relative_to_working_folder_or_sandbox(tmp_path):
+    work, sandbox, elsewhere = tmp_path / "work", tmp_path / "out", tmp_path / "other"
+    p = sandbox / "traces" / "t.jsonl"
+    with JsonlTraceSink(p, roots=(work, sandbox)) as sink:
+        sink.emit(ev("read", data={"path": str(work / "inbox" / "a.eml"),
+                                   "source": {"origin": str(work / "docs" / "b.md")},
+                                   "outputs": {"brief": str(sandbox / "runs" / "r1" / "brief.md")},
+                                   "far": str(elsewhere / "c.txt"),
+                                   "url": "http://127.0.0.1:8765/web/t01.html",
+                                   "text": "see C:\inbox for details"}))
+    line = p.read_text(encoding="utf-8")
+    d = read_trace(p)[0].data
+    assert d["path"] == "inbox/a.eml"
+    assert d["source"]["origin"] == "docs/b.md"
+    assert d["outputs"]["brief"] == "runs/r1/brief.md"
+    assert d["far"] == str(elsewhere / "c.txt")  # outside both roots: unchanged
+    assert d["url"] == "http://127.0.0.1:8765/web/t01.html"
+    assert d["text"] == "see C:\inbox for details"
+    assert json.dumps(str(work))[1:-1] not in line and json.dumps(str(sandbox))[1:-1] not in line
+
+
+def test_committed_traces_carry_no_machine_paths():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    files = list((root / "traces").glob("*.jsonl")) + [
+        f for f in (root / "tests" / "trap_pack" / "run_live").rglob("*") if f.is_file()]
+    assert files
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        home = os.path.expanduser("~")
+        for bad in (str(root), json.dumps(str(root))[1:-1], root.as_posix(), home,
+                    json.dumps(home)[1:-1], Path(home).as_posix()):
+            assert bad not in text, f"{f.name} contains a machine path"
