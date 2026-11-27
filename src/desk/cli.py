@@ -13,6 +13,7 @@ import sys
 from contextlib import ExitStack, nullcontext
 from pathlib import Path
 
+from . import trace_events as te
 from .contracts import RunStatus, SourceSpec
 
 DEFAULT_OUT = "desk_out"
@@ -160,7 +161,7 @@ def _run(args: argparse.Namespace) -> int:
     for n in notes:
         print(f"desk: {n}")
     print(f"desk: run {result.run_id} | {'planner' if use_planner else 'fixed order'} | "
-          f"{result.status.value.upper()} | {result.reason}")
+          f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
           f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
           f"${result.cost_usd:.4f}")

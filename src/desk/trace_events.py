@@ -44,6 +44,17 @@ def excerpt(text: str, limit: int = EXCERPT_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def clip_words(text: str, limit: int = 200) -> str:
+    """Shorten for display at a word boundary, never inside a word; the full text stays elsewhere."""
+    text = " ".join((text or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    if " " in cut:
+        cut = cut[: cut.rfind(" ")]
+    return cut.rstrip(" ,;:") + "…"
+
+
 def run_start(run_id: str, *, trigger: str = "manual", mode: str = "live", model: str = "",
               max_steps: int = 0, max_usd: float = 0.0, sources: int = 0) -> TraceEvent:
     """``mode``: live, mock (recorded model answers) or replay."""
@@ -146,6 +157,6 @@ def appended(run_id: str, stored: RecordVersion, call: TraceEvent | None = None)
 
 def run_end(run_id: str, result: RunResult) -> TraceEvent:
     return TraceEvent(run_id, EventType.RUN_END,
-                      f"run {run_id} · {str(result.status).upper()} · {result.reason}",
+                      f"run {run_id} · {str(result.status).upper()} · {clip_words(result.reason)}",
                       status=None, data=result.to_dict(),
                       tokens_in=0, tokens_out=0, cost_usd=0.0)

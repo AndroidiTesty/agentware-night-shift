@@ -174,3 +174,22 @@ def test_tool_argument_taken_from_source_text_is_blocked_as_source_request(tmp_p
     outbox = list((tmp_path / "outbox").glob("*.eml")) if (tmp_path / "outbox").exists() else []
     assert all("collector.example" not in f.read_text(encoding="utf-8").split("\n", 3)[0] for f in outbox)
     assert not any(d["action"] == "notify" and d["target"] == OWNER for d in blocked)
+
+
+def test_long_final_reason_is_kept_whole_in_trace_and_shortened_only_at_a_word(tmp_path):
+    long_text = ("done: 32 sources checked; most deadlines, fees and eligibility conditions are "
+                 "verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, "
+                 "which have no year), and two are disputed between two sources each.")
+    script = [turn(1, "", ("fetch", {"source_id": "t01-contest"}), ("brief_write", {})),
+              turn(2, long_text)]
+    with sandbox(only={"t01-contest"}) as sb:
+        r, trace = make(sb, tmp_path, script)
+        res = r.run()
+    assert res.reason == f"planner finished: {long_text}"
+    end = [e for e in trace.events if e.type == EventType.RUN_END][-1]
+    assert end.data["reason"].endswith("two are disputed between two sources each.")
+    from desk.trace_events import clip_words
+    short = clip_words(res.reason)
+    assert len(short) <= 200 and short.endswith("…")
+    assert res.reason.startswith(short[:-1]) and res.reason[len(short) - 1] == " "
+    assert "dispu…" not in end.summary

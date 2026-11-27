@@ -146,7 +146,7 @@ class MonitorState:
             self.in_flight.clear()
             self.end_line = (f"{self.status.upper()} · {d.get('steps', 0)} steps · "
                              f"{self.tool_calls} tool calls · {self.human_inputs} human inputs · "
-                             f"${d.get('cost_usd', self.cost_usd):.4f} · {d.get('reason', '')}")
+                             f"${d.get('cost_usd', self.cost_usd):.4f} · {te.clip_words(str(d.get('reason', '')))}")
         self.last_summary = e.summary
 
     def _match_open(self, tool: str | None, sid: str) -> Row | None:

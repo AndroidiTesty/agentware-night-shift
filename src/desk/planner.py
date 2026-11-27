@@ -183,7 +183,7 @@ class PlannerRunner(Runner):
                     self.emit(te.decided(self.run_id, "plan", f"planner · {step.text.strip()[:160]}",
                                          excerpt=step.text, turn=turn))
                 if not step.calls:
-                    reason = f"planner finished: {step.text.strip()[:200] or 'no more tool calls'}"
+                    reason = f"planner finished: {' '.join(step.text.split()) or 'no more tool calls'}"
                     break
                 content: list[dict[str, Any]] = []
                 if step.text:
