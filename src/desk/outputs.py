@@ -160,13 +160,50 @@ def due_within(latest: list[RecordVersion], today: date, days: int = 14) -> list
     return sorted(out, key=_sort_key)
 
 
-def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str) -> str:
+def _alt_date(value: str | None) -> date | None:
+    if not value:
+        return None
+    w, err = parse_deadline(value)
+    if err or w is None:
+        return None
+    return w.date() if isinstance(w, datetime) else w
+
+
+def disputed_within(latest: list[RecordVersion], today: date, days: int = 14) -> list[RecordVersion]:
+    """Disputed deadlines where any candidate date falls in the window: the owner
+    must hear about these too, because the earliest candidate may be the real one."""
+    out = []
+    for v in latest:
+        if v.status is not RecordStatus.DISPUTED or v.field is not FieldKind.DEADLINE:
+            continue
+        dates = [d for d in (_alt_date(a.value) for a in v.alternatives) if d is not None]
+        if any(0 <= (d - today).days <= days for d in dates):
+            out.append(v)
+    return sorted(out, key=lambda v: min(_alt_date(a.value) or date.max for a in v.alternatives))
+
+
+def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
+                 disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
+    questions = questions or {}
     lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
              f"Subject: {subject}", "MIME-Version: 1.0",
-             "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}", "",
-             f"{len(due)} verified deadline(s) in the next 14 days:", ""]
-    for v in due:
-        lines.append(f"- {v.value}  {v.label}  ({v.source_id})")
-    lines += ["", "Each one has a quote checked word for word against its source; see the brief."]
+             "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}", ""]
+    if due:
+        lines += [f"{len(due)} verified deadline(s) in the next 14 days:", ""]
+        for v in due:
+            lines.append(f"- {v.value}  {v.label}  ({v.source_id})")
+        lines.append("")
+    if disputed:
+        lines += [f"{len(disputed)} DISPUTED deadline(s) that may fall in the next 14 days.",
+                  "The sources disagree; Desk did not pick one. Plan for the earliest date until you know:", ""]
+        for v in disputed:
+            lines.append(f"- DISPUTED: {v.label}  ({v.source_id})")
+            for a in v.alternatives:
+                who = f"{a.speaker}: " if a.speaker else ""
+                lines.append(f"    {a.value or 'no date'}  {who}\"{_q(a.quote, 100)}\"")
+            q = questions.get(v.record_id) or f"Which {v.label} is the right one?"
+            lines.append(f"    Question: {_q(q, 300)}")
+        lines.append("")
+    lines += ["Every date above is quoted word for word from its source; see the brief."]
     return "\r\n".join(lines) + "\r\n"

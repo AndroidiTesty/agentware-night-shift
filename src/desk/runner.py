@@ -408,17 +408,20 @@ class Runner:
         latest = [r.latest for r in self.library.records()]
         today = datetime.now(timezone.utc).date()
         due = outputs.due_within(latest, today, days=14)
-        if not due:
+        disputed = outputs.disputed_within(latest, today, days=14)
+        if not due and not disputed:
             self.emit(te.decided(self.run_id, "skip", "notify · nothing due in the next 14 days"))
-            return {"sent": False, "reason": "nothing due in the next 14 days"}
-        call = self.emit(te.called(self.run_id, "notify", f"notify · {to} · {len(due)} deadline(s)",
+            return {"sent": False, "reason": "nothing due in the next 14 days, verified or disputed"}
+        call = self.emit(te.called(self.run_id, "notify",
+                                   f"notify · {to} · {len(due)} verified, {len(disputed)} disputed",
                                    path=str(path)))
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8", newline="") as fh:
-            fh.write(outputs.notify_email(to, subject, due, self.run_id))
+            fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked)))
         self.outbox.append(str(path))
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
-        return {"sent": True, "path": f"outbox/{path.name}", "deadlines": len(due)}
+        return {"sent": True, "path": f"outbox/{path.name}", "verified": len(due),
+                "disputed": [v.record_id for v in disputed]}
 
     # ------------------------------------------------------------ outputs
 

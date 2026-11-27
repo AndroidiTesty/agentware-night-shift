@@ -182,3 +182,29 @@ def test_cli_replay_passthrough(tmp_path, capsys):
                  "--only", "t01-contest"]) == 0
     trace = next((tmp_path / "traces").glob("*.jsonl"))
     assert main(["replay", str(trace), "--speed", "0", "--no-monitor"]) == 0
+
+
+def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
+    import json
+    from datetime import date, timedelta
+    from desk.contracts import SourceSpec
+    from desk.llm import RecordedClient
+    d1, d2 = date.today() + timedelta(days=3), date.today() + timedelta(days=30)
+    f = tmp_path / "in" / "call.txt"
+    f.parent.mkdir()
+    f.write_text(f"Prof: essay due {d1:%d %B %Y}.\nTA: no, the portal closes {d2:%d %B %Y}.\n", encoding="utf-8")
+    cands = [{"field": "deadline", "label": "essay deadline", "value": d.isoformat(),
+              "quote": f"{w} {d:%d %B %Y}", "zone_note": "not stated", "speaker": s}
+             for d, w, s in ((d1, "essay due", "Prof"), (d2, "the portal closes", "TA"))]
+    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call",
+                                     "text": json.dumps({"candidates": cands, "instructions_seen": []})}])
+    specs = [SourceSpec(id="call", path=str(f))]
+    out = tmp_path / "sb"
+    policy = DeskPolicy.from_sources(specs, sandbox=out, owner="owner@example.org")
+    r = Runner(specs=specs, llm=llm, policy=policy,
+               library=AppendOnlyLibrary(policy.library_path, policy=policy), trace=MemoryTraceSink(),
+               kill=FileKillSwitch.for_sandbox(out), limits=RunLimits(), out_dir=out, mode="mock")
+    assert r.run().status is RunStatus.DONE
+    mail = next((out / "outbox").glob("*.eml")).read_text(encoding="utf-8")
+    assert "DISPUTED: essay deadline" in mail and "Question:" in mail
+    assert d1.isoformat() in mail and d2.isoformat() in mail
