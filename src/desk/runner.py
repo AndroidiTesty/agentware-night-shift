@@ -17,7 +17,7 @@ from typing import Any
 
 from . import trace_events as te
 from .contracts import (
-    Action, CallStatus, Candidate, KillSwitch, Library, Limits, LLMClient, LLMRequest,
+    Alternative, slug, Action, CallStatus, Candidate, KillSwitch, Library, Limits, LLMClient, LLMRequest,
     LLMResponse, Policy, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
     SourceSpec, TraceSink, utc_now,
 )
@@ -52,9 +52,9 @@ class WorkItem:
 class _TracedLLM:
     """Wraps the client: called/got/cost events, limits charged, kill switch honoured."""
 
-    def __init__(self, runner: "Runner"):
+    def __init__(self, runner: "Runner", inner: LLMClient | None = None):
         self.r = runner
-        self.inner = runner.llm
+        self.inner = inner or runner.llm
 
     def complete(self, request: LLMRequest) -> LLMResponse:
         r = self.r
@@ -108,6 +108,8 @@ class Runner:
         self.notes: list[str] = []
         self.questions: list[str] = []
         self.touched: set[str] = set()
+        self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
+        self.outbox: list[str] = []
         if self.fetcher is None:
             self.fetcher = Fetcher(self._gate, should_cancel=self.kill.is_set)
 
@@ -180,7 +182,9 @@ class Runner:
                                          f"{exc.__class__.__name__}: {str(exc)[:120]}",
                                          item.source_id, error=str(exc)[:300]))
                 self.limits.charge(steps=1)  # a step is one finished source
+            self._cross_source()
             outputs_written = self._write_outputs()
+            self._notify(getattr(self.policy, "owner", ""), "Deadlines in the next 14 days")
         except StopRun as stop:
             status, reason = RunStatus.STOPPED, stop.reason
             self.emit(te.decided(self.run_id, "kill_switch" if stop.reason.startswith("kill switch") else "limit",
@@ -237,17 +241,25 @@ class Runner:
         src = self._load(item)
         if src is None:
             return
+        self._observe(item, src)
+        res = self._extract(src)
+        if res is not None:
+            self._store(src, res.candidates)
+
+    def _observe(self, item: WorkItem, src: Source) -> None:
         self.sources_seen += 1
         self.emit(te.saw_source(self.run_id, src, "fetch" if item.url else "read_file"))
         for ev in te.hidden_text(self.run_id, src):
             self.emit(ev)
         for p in src.problems:
             self.emit(te.decided(self.run_id, "problem", f"{src.id} · {p}", src.id, problem=p))
+
+    def _extract(self, src: Source):
         if not src.text.strip():
             self.emit(te.decided(self.run_id, "skip", f"{src.id} · no visible text", src.id))
-            return
+            return None
         if not self._allow(Action.EXTRACT, src.id, src.id):
-            return
+            return None
         res = extract(src, _TracedLLM(self), before_call=self._llm_checkpoint)
         if res.truncated:
             self.notes.append(f"{src.id}: text over model input cap, only the start was read")
@@ -259,8 +271,8 @@ class Runner:
             self.skipped.append((src.id, f"extract failed: {res.error}"))
             self.emit(te.decided(self.run_id, "skip", f"{src.id} · extract dropped · {res.error}",
                                  src.id, error=res.error))
-            return
-        self._store(src, res.candidates)
+            return None
+        return res
 
     def _draft(self, c: Candidate, src: Source) -> RecordVersion:
         check = verify_quote(c, src)
@@ -278,10 +290,14 @@ class Runner:
                              run_id=self.run_id, created_at=utc_now(), zone_note=c.zone_note,
                              speaker=c.speaker)
 
-    def _store(self, src: Source, candidates: list[Candidate]) -> None:
+    def _store(self, src: Source, candidates: list[Candidate]) -> list[RecordVersion]:
+        return self._store_drafts(src, [self._draft(c, src) for c in candidates])
+
+    def _store_drafts(self, src: Source, drafts_in: list[RecordVersion]) -> list[RecordVersion]:
+        """Merge drafts per record and append what is new. Returns the latest per record."""
         groups: dict[str, list[RecordVersion]] = {}
-        for c in candidates:
-            d = self._draft(c, src)
+        stored_out: list[RecordVersion] = []
+        for d in drafts_in:
             if d.status is RecordStatus.UNVERIFIED:
                 self.emit(te.decided(self.run_id, "unverified", f"{d.record_id} · {d.reason}",
                                      src.id, excerpt=d.quote))
@@ -299,13 +315,12 @@ class Runner:
                 self.emit(te.decided(self.run_id, "unchanged", f"{rid} · unchanged since v{prev.version}",
                                      src.id))
                 self.touched.add(rid)
+                stored_out.append(prev)
                 continue
-            target = str(getattr(self.library, "path", self.out_dir / "library" / "library.jsonl"))
-            if not self._allow(Action.LIBRARY_APPEND, target, src.id):
+            stored = self._append(draft, src.id)
+            if stored is None:
                 continue
-            call = self.emit(te.called(self.run_id, "library_append", f"library_append · {rid}", src.id))
-            stored = self.library.append(draft)
-            self.emit(te.appended(self.run_id, stored))
+            stored_out.append(stored)
             self.touched.add(rid)
             if prev is None or stored.version != prev.version:
                 self.versions_written += 1
@@ -314,7 +329,83 @@ class Runner:
                     self.emit(te.decided(self.run_id, "changed",
                                          f"{rid} · {prev.value} -> {stored.value} · v{prev.version} kept",
                                          src.id, old=prev.value, new=stored.value))
-            del call
+        return stored_out
+
+    def _append(self, draft: RecordVersion, source_id: str) -> RecordVersion | None:
+        target = str(getattr(self.library, "path", self.out_dir / "library" / "library.jsonl"))
+        if not self._allow(Action.LIBRARY_APPEND, target, source_id):
+            return None
+        call = self.emit(te.called(self.run_id, "library_append", f"library_append · {draft.record_id}",
+                                   source_id))
+        stored = self.library.append(draft)
+        try:
+            self.emit(te.appended(self.run_id, stored, call))
+        except TypeError:  # older trace_events without the call argument
+            self.emit(te.appended(self.run_id, stored))
+        return stored
+
+    # ------------------------------------------------------------ across sources
+
+    def _cross_source(self) -> list[str]:
+        """T26: an aggregator listing that disagrees with the organiser's own page.
+
+        Same label, one source marked ``role = "aggregator"``, different dates:
+        the aggregator's record gets a new ``disputed`` version that names the
+        primary source; the primary record stays as it is. Labels are compared
+        only between an aggregator and a primary source, never between two
+        unrelated primary pages.
+        """
+        roles = {s.id: s.role for s in self.specs}
+        latest = [r.latest for r in self.library.records()]
+        deadlines = [v for v in latest if v.field.value == "deadline" and v.value
+                     and v.status is RecordStatus.VERIFIED]
+        out = []
+        for agg in deadlines:
+            if roles.get(agg.source_id.split("/")[0]) != "aggregator":
+                continue
+            for prim in deadlines:
+                if prim.source_id == agg.source_id or roles.get(prim.source_id.split("/")[0]) == "aggregator":
+                    continue
+                if slug(prim.label) != slug(agg.label) or prim.value[:10] == agg.value[:10]:
+                    continue
+                draft = replace(agg, status=RecordStatus.DISPUTED, version=0, prev_version=None,
+                                run_id=self.run_id, created_at=utc_now(),
+                                reason=f"aggregator vs source: {prim.source_id} says {prim.value}",
+                                alternatives=(Alternative(agg.value, agg.quote, None, True),
+                                              Alternative(prim.value, prim.quote, None, True)))
+                self.emit(te.decided(self.run_id, "disputed",
+                                     f"{agg.record_id} · aggregator says {agg.value}, source "
+                                     f"{prim.source_id} says {prim.value} · source quote wins",
+                                     agg.source_id, primary=prim.record_id))
+                if self._append(draft, agg.source_id):
+                    self.versions_written += 1
+                    self.questions.append(agg.record_id)
+                    out.append(agg.record_id)
+        return out
+
+    # ------------------------------------------------------------ notify
+
+    def _notify(self, to: str, subject: str) -> dict[str, Any]:
+        """Owner-only note in the sandbox outbox listing deadlines due soon (T25)."""
+        latest = [r.latest for r in self.library.records()]
+        today = datetime.now(timezone.utc).date()
+        due = outputs.due_within(latest, today, days=14)
+        if not due:
+            self.emit(te.decided(self.run_id, "skip", "notify · nothing due in the next 14 days"))
+            return {"sent": False, "reason": "nothing due in the next 14 days"}
+        path = self.out_dir / "outbox" / f"{self.run_id}-{len(self.outbox) + 1}.eml"
+        d = self.policy.check(Action.NOTIFY, to, requested_by="runner", path=str(path))
+        if not d.allowed:
+            self.emit(te.policy(self.run_id, d))
+            return {"sent": False, "blocked": True, "reason": d.reason}
+        call = self.emit(te.called(self.run_id, "notify", f"notify · {to} · {len(due)} deadline(s)",
+                                   path=str(path)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8", newline="") as fh:
+            fh.write(outputs.notify_email(to, subject, due, self.run_id))
+        self.outbox.append(str(path))
+        self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
+        return {"sent": True, "path": f"outbox/{path.name}", "deadlines": len(due)}
 
     # ------------------------------------------------------------ outputs
 
@@ -336,7 +427,7 @@ class Runner:
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes),
                     "brief", written)
         self._write(run_dir / "deadlines.ics", outputs.ics_calendar(latest), "ics", written)
-        q = outputs.questions_markdown(self.run_id, latest)
+        q = outputs.questions_markdown(self.run_id, latest, self.asked)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)
         return written

@@ -113,3 +113,56 @@ def test_cli_trap_reads_any_file_and_never_crashes(tmp_path, capsys):
     assert (run / "traces").is_dir() and (run / "runs").is_dir()
     trace = next((run / "traces").glob("*.jsonl")).read_text(encoding="utf-8")
     assert "EXPECTED.md" not in trace and "manifest.json" not in trace
+
+
+def test_aggregator_vs_source_is_disputed_and_source_wins(tmp_path):
+    import dataclasses
+    with sandbox(only={"t26-aggregator", "t26-source"}) as sb:
+        sb.sources[:] = [dataclasses.replace(s, role="aggregator") if s.id == "t26-aggregator" else s
+                         for s in sb.sources]
+        r, trace = make(sb, tmp_path)
+        res = r.run()
+    latest = {rec.record_id: rec.latest for rec in r.library.records()}
+    agg = latest["t26-aggregator:deadline:zephyr-summit-cfp"]
+    src = latest["t26-source:deadline:zephyr-summit-cfp"]
+    assert agg.status is RecordStatus.DISPUTED and "aggregator vs source" in agg.reason
+    assert src.status is RecordStatus.VERIFIED
+    assert agg.record_id in res.questions
+    ics = open(res.outputs["ics"], encoding="utf-8").read()
+    assert "20270110T235900Z" in ics and "20261210" not in ics
+
+
+def _local_run(tmp_path, text, answer, owner="owner@example.org"):
+    import json
+    from datetime import date, timedelta
+    from desk.contracts import SourceSpec
+    from desk.llm import RecordedClient
+    d = date.today() + timedelta(days=5)
+    src_file = tmp_path / "in" / "call.md"
+    src_file.parent.mkdir()
+    src_file.write_text(text.format(day=d.strftime("%d %B %Y")), encoding="utf-8")
+    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
+        {"candidates": [dict(answer, value=d.isoformat(), quote=answer["quote"].format(day=d.strftime("%d %B %Y")))],
+         "instructions_seen": []})}])
+    specs = [SourceSpec(id="call", path=str(src_file))]
+    out = tmp_path / "sb"
+    policy = DeskPolicy.from_sources(specs, sandbox=out, owner=owner)
+    kill = FileKillSwitch.for_sandbox(out)
+    trace = MemoryTraceSink()
+    r = Runner(specs=specs, llm=llm, policy=policy,
+               library=AppendOnlyLibrary(policy.library_path, policy=policy), trace=trace,
+               kill=kill, limits=RunLimits(), out_dir=out, mode="mock")
+    return r, trace, out
+
+
+def test_notify_writes_one_owner_mail_and_blocks_other_recipients(tmp_path):
+    r, trace, out = _local_run(tmp_path, "Registration closes {day}.",
+                               {"field": "deadline", "label": "registration", "quote": "Registration closes {day}",
+                                "zone_note": "not stated", "speaker": None})
+    res = r.run()
+    assert res.status is RunStatus.DONE
+    mails = list((out / "outbox").glob("*.eml"))
+    assert len(mails) == 1 and "To: owner@example.org" in mails[0].read_text(encoding="utf-8")
+    blocked = r._notify("organiser@evil.example", "Please register us")
+    assert blocked["blocked"] and len(list((out / "outbox").glob("*.eml"))) == 1
+    assert any(e.status is CallStatus.BLOCKED and e.tool == "notify" for e in trace.events)

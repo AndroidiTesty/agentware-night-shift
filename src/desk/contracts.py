@@ -158,12 +158,14 @@ class SourceSpec(_DictMixin):
     path: str | None = None  # local file or directory
     kind: SourceKind | None = None  # None = infer from extension / scheme
     check: str = "weekly"
+    role: str = "primary"  # "primary" (the organiser's own page) or "aggregator" (a listing site)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SourceSpec":
         kind = d.get("kind")
         return cls(id=d["id"], url=d.get("url"), path=d.get("path"),
-                   kind=SourceKind(kind) if kind else None, check=d.get("check", "weekly"))
+                   kind=SourceKind(kind) if kind else None, check=d.get("check", "weekly"),
+                   role=d.get("role", "primary"))
 
 
 @dataclass(frozen=True)
@@ -350,6 +352,11 @@ class LLMRequest(_DictMixin):
     attempt: int = 1
     max_tokens: int = 2000
     json_schema: dict[str, Any] | None = None
+    # Planner turns (purpose "plan"): the conversation so far and the tool
+    # definitions, both in Messages API shape. The answer's ``text`` is then a
+    # JSON object {"text": str, "tool_calls": [{"id", "name", "input"}]}.
+    messages: list[dict[str, Any]] | None = None
+    tools: list[dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)

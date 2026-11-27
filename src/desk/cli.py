@@ -24,7 +24,7 @@ def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
     d = json.loads(path.read_text(encoding="utf-8"))
     specs = []
     for s in d.get("sources", []):
-        s = {k: v for k, v in s.items() if k in {"id", "url", "path", "kind", "check"}}
+        s = {k: v for k, v in s.items() if k in {"id", "url", "path", "kind", "check", "role"}}
         if s.get("path") and not Path(s["path"]).is_absolute():
             s["path"] = str((path.parent / s["path"]).resolve())
         specs.append(SourceSpec.from_dict(s))

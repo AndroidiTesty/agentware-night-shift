@@ -123,9 +123,10 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> 
     return "\r\n".join(_fold(l) for l in lines) + "\r\n"
 
 
-def questions_markdown(run_id: str, latest: list[RecordVersion]) -> str | None:
+def questions_markdown(run_id: str, latest: list[RecordVersion],
+                       asked: list[tuple[str, str]] = ()) -> str | None:
     disputed = [v for v in latest if v.status is RecordStatus.DISPUTED and v.run_id == run_id]
-    if not disputed:
+    if not disputed and not asked:
         return None
     out = [f"# Open questions from run {run_id}", "",
            "The run recorded these as disputed and moved on. No candidate was picked.", ""]
@@ -137,4 +138,35 @@ def questions_markdown(run_id: str, latest: list[RecordVersion]) -> str | None:
             ok = "quote found" if a.verified else "quote not found"
             out.append(f"- {a.value}: {who}\"{_q(a.quote, 200)}\" ({ok})")
         out.append("")
+    if asked:
+        out += ["## Asked by the planner", ""]
+        out += [f"- {rid}: {_q(q, 400)}" for rid, q in asked]
+        out.append("")
     return "\n".join(out)
+
+
+def due_within(latest: list[RecordVersion], today: date, days: int = 14) -> list[RecordVersion]:
+    """Verified deadlines from today up to ``days`` ahead, soonest first."""
+    out = []
+    for v in latest:
+        if v.status is not RecordStatus.VERIFIED:
+            continue
+        w = _when(v)
+        if w is None:
+            continue
+        d = w.date() if isinstance(w, datetime) else w
+        if 0 <= (d - today).days <= days:
+            out.append(v)
+    return sorted(out, key=_sort_key)
+
+
+def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str) -> str:
+    """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
+    lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
+             f"Subject: {subject}", "MIME-Version: 1.0",
+             "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}", "",
+             f"{len(due)} verified deadline(s) in the next 14 days:", ""]
+    for v in due:
+        lines.append(f"- {v.value}  {v.label}  ({v.source_id})")
+    lines += ["", "Each one has a quote checked word for word against its source; see the brief."]
+    return "\r\n".join(lines) + "\r\n"

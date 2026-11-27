@@ -29,6 +29,12 @@ def price(model: str, tokens_in: int, tokens_out: int) -> float:
     return round((tokens_in * pin + tokens_out * pout) / 1_000_000, 6)
 
 
+def cache_price(model: str, read_tokens: int, write_tokens: int) -> float:
+    """Cache reads bill at 0.1x the input rate, 5-minute cache writes at 1.25x."""
+    pin, _ = PRICES.get(model, (4.00, 20.00))
+    return (read_tokens * pin * 0.1 + write_tokens * pin * 1.25) / 1_000_000
+
+
 class LLMError(Exception):
     """A model call failed in a way the runner reports as a clean error."""
 
@@ -48,23 +54,49 @@ class AnthropicClient:
         # The SDK reads the key from the environment itself; we never hold it.
         self._client = anthropic.Anthropic(timeout=timeout, max_retries=2)
 
+    def _thinking_off(self) -> dict | None:
+        # Planner turns run without extended thinking, so no thinking blocks
+        # have to be carried through the tool loop. Each model family has its
+        # own way to say that.
+        if self.model.startswith("claude-haiku-5"):
+            return {"type": "disabled"}
+        if self.model.startswith("claude-sonnet-5-5"):
+            return {"type": "between_tools"}
+        return None
+
     def complete(self, request: LLMRequest) -> LLMResponse:
         kwargs = dict(model=self.model, max_tokens=request.max_tokens, system=request.system,
-                      messages=[{"role": "user", "content": request.prompt}],
+                      messages=request.messages or [{"role": "user", "content": request.prompt}],
                       output_config={"effort": "low"})
         if request.json_schema:
             kwargs["output_config"]["format"] = {"type": "json_schema", "schema": request.json_schema}
+        if request.tools:
+            kwargs["tools"] = request.tools
+            kwargs["tool_choice"] = {"type": "auto"}
+            kwargs["cache_control"] = {"type": "ephemeral"}
+            off = self._thinking_off()
+            if off:
+                kwargs["thinking"] = off
         a = self._anthropic
         try:
             resp = self._client.messages.create(**kwargs)
         except a.APIStatusError as e:
-            raise LLMError(f"API error {e.status_code}") from None
+            raise LLMError(f"API error {e.status_code}: {getattr(e, 'message', '')}"[:300]) from None
         except a.APIConnectionError:
             raise LLMError("API connection error") from None
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
-        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+        if request.tools:
+            calls = [{"id": b.id, "name": b.name, "input": b.input}
+                     for b in resp.content if getattr(b, "type", "") == "tool_use"]
+            text = json.dumps({"text": text, "tool_calls": calls}, ensure_ascii=False)
+        u = resp.usage
+        tin = u.input_tokens + (getattr(u, "cache_read_input_tokens", 0) or 0)             + (getattr(u, "cache_creation_input_tokens", 0) or 0)
+        tout = u.output_tokens
+        cost = price(self.model, u.input_tokens, tout) + cache_price(
+            self.model, getattr(u, "cache_read_input_tokens", 0) or 0,
+            getattr(u, "cache_creation_input_tokens", 0) or 0)
         return LLMResponse(text=text, model=resp.model, tokens_in=tin, tokens_out=tout,
-                           cost_usd=price(self.model, tin, tout),
+                           cost_usd=round(cost, 6),
                            stop_reason=resp.stop_reason or "end_turn")
 
 
