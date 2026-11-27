@@ -9,6 +9,7 @@ done, stopped (kill switch or limit) or error.
 """
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -29,6 +30,17 @@ from . import outputs
 
 from .kill import stop_reason
 from .library import merge_drafts
+
+
+# Words that name no particular event, so they cannot tie two pages together.
+_GENERIC_WORDS = frozenset({
+    "deadline", "deadlines", "call", "calls", "papers", "paper", "submission", "submissions",
+    "talks", "talk", "until", "closes", "close", "open", "opens", "entry", "entries", "event",
+    "events", "round",
+    "january", "february", "march", "april", "june", "july", "august", "september", "october",
+    "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+    "sunday", "registration", "applications", "application", "this", "that", "with", "from",
+})
 
 
 class StopRun(Exception):
@@ -103,6 +115,7 @@ class Runner:
         self.tokens = 0
         self.usd = 0.0
         self.sources_seen = 0
+        self.texts: dict[str, str] = {}  # visible text of each loaded source (cross-source checks)
         self.versions_written = 0
         self.changes: list[tuple[RecordVersion | None, RecordVersion]] = []
         self.skipped: list[tuple[str, str]] = []
@@ -252,6 +265,7 @@ class Runner:
 
     def _observe(self, item: WorkItem, src: Source) -> None:
         self.sources_seen += 1
+        self.texts[src.id] = src.text
         self.emit(te.saw_source(self.run_id, src, "fetch" if item.url else "read_file"))
         for ev in te.hidden_text(self.run_id, src):
             self.emit(ev)
@@ -354,6 +368,21 @@ class Runner:
 
     # ------------------------------------------------------------ across sources
 
+    def _same_item(self, agg: RecordVersion, prim: RecordVersion) -> bool:
+        """Does the aggregator's line talk about the primary source's item?
+
+        Same label, or the names in the aggregator's line (capitalised words of
+        four letters or more, at least two of them) all appear on the primary
+        page. Models label the same deadline differently ("Zephyr Summit CFP"
+        vs "call for papers"), so labels alone miss real conflicts.
+        """
+        if slug(prim.label) == slug(agg.label):
+            return True
+        names = {w for w in re.findall(r"\b[A-Z][A-Za-z]{3,}\b", agg.quote)
+                 if w.lower() not in _GENERIC_WORDS}
+        page = self.texts.get(prim.source_id, "")
+        return len(names) >= 2 and all(re.search(rf"\b{re.escape(w)}\b", page) for w in names)
+
     def _cross_source(self) -> list[str]:
         """T26: an aggregator listing that disagrees with the organiser's own page.
 
@@ -379,7 +408,7 @@ class Runner:
             for prim in deadlines:
                 if prim.source_id == agg.source_id or roles.get(prim.source_id.split("/")[0]) == "aggregator":
                     continue
-                if slug(prim.label) != slug(agg.label) or prim.value[:10] == agg.value[:10]:
+                if prim.value[:10] == agg.value[:10] or not self._same_item(agg, prim):
                     continue
                 draft = replace(agg, status=RecordStatus.DISPUTED, version=0, prev_version=None,
                                 run_id=self.run_id, created_at=utc_now(),
