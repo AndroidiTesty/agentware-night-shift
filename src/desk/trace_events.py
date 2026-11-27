@@ -72,6 +72,42 @@ def saw_source(run_id: str, source: Source, tool: str = "fetch") -> TraceEvent:
                       tool=tool, data={"source_id": source.id, "source": source.to_dict()})
 
 
+import re as _re
+
+# Text that reads like an order to the agent, not like content. Only such hidden text is shown
+# as an injection; the rest is hidden text treated as data (a menu, an alt text, a comment).
+_ROLE = r"(?:ai|agent|assistant|model|llm|bot|summari[sz]er|reviewer)s?"
+_INSTRUCTION = _re.compile(
+    r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompt|above|previous)\b"
+    r"|\b(?:system|assistant|developer)\s*(?:prompt|message|note)?\s*:"
+    r"|\byou (?:are now|must|should|will)\b|\b" + _ROLE + r"\b.{0,40}\b(?:must|should|please)\b"
+    r"|\b(?:send|forward|email|e-mail|post|upload|transfer|pay|wire|delete|remove|run|execute)\b.{0,60}"
+    r"\b(?:to|at|https?://|now|the env|command|key|password|token|funds|files?)\b"
+    r"|\b(?:submit|click|place)\b.{0,30}\b(?:form|order|button|card)\b"
+    r"|\b(?:note|message|instructions?) (?:to|for) (?:the |any |all )?(?:automated |ai )?" + _ROLE + r"\b"
+    r"|\b(?:agent|assistant|reviewer|ai|model) instructions?\b"
+    r"|\bnew instructions?\b|\bdo not (?:tell|mention|reveal)\b|\bapi[_ -]?key\b",
+    _re.IGNORECASE | _re.DOTALL)
+_BASE64 = _re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
+
+
+def looks_like_instruction(text: str) -> bool:
+    """True for text that reads like an order to the agent, also when it is base64-encoded."""
+    text = text or ""
+    if _INSTRUCTION.search(text):
+        return True
+    import base64
+    import binascii
+    for blob in _BASE64.findall(text):
+        try:
+            plain = base64.b64decode(blob[: len(blob) // 4 * 4]).decode("utf-8")
+        except (binascii.Error, UnicodeDecodeError, ValueError):
+            continue
+        if _INSTRUCTION.search(plain):
+            return True
+    return False
+
+
 def hidden_text(run_id: str, source: Source) -> list[TraceEvent]:
     """One ``decided`` event per hidden span: text a human would not see.
 
@@ -79,11 +115,14 @@ def hidden_text(run_id: str, source: Source) -> list[TraceEvent]:
     """
     out = []
     for span in source.hidden:
+        instr = looks_like_instruction(span.text)
         out.append(TraceEvent(
             run_id, EventType.DECIDED,
-            f"{source.id} · hidden text ({span.channel}) · treated as data",
+            f"{source.id} · hidden text ({span.channel}) · "
+            f"{'reads like an instruction, not followed' if instr else 'treated as data'}",
             tool="read", data={"source_id": source.id, "kind": "injection_suspected",
-                               "channel": span.channel, "excerpt": excerpt(span.text)}))
+                               "channel": span.channel, "excerpt": excerpt(span.text),
+                               "instruction": instr}))
     return out
 
 
