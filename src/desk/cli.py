@@ -1,25 +1,28 @@
-"""Command line: ``desk run``, ``desk stop``.
+"""Command line: ``desk run``, ``desk trap``, ``desk replay``, ``desk stop``.
 
 ``desk run --mock`` needs no key and no internet: local fixture server,
 recorded model answers, and the real policy, library, kill switch, limits,
-quote check and trace.
+quote check and trace. Live runs use the planner (the model chooses the tool
+calls); ``--fixed`` runs the same tools in a fixed order instead.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 
 from .contracts import RunStatus, SourceSpec
 
 DEFAULT_OUT = "desk_out"
 DEFAULT_OWNER = "owner@deadline-desk.invalid"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MOCK_PLANNER = REPO_ROOT / "recordings" / "mock_planner.json"
 
 
 def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
-    """JSON: ``{"owner": "...", "sources": [{"id", "url" | "path", "kind", "check"}]}``.
+    """JSON: ``{"owner": "...", "sources": [{"id", "url" | "path", "kind", "check", "role"}]}``.
     Relative paths are resolved against the file's folder."""
     d = json.loads(path.read_text(encoding="utf-8"))
     specs = []
@@ -31,11 +34,20 @@ def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
     return specs, d.get("owner")
 
 
+def _live_client(model_env: str = "DESK_MODEL"):
+    import os
+    from .llm import AnthropicClient
+    return AnthropicClient(model=os.environ.get(model_env) or None)
+
+
 def _run(args: argparse.Namespace) -> int:
     from .fetch import Fetcher
     from .kill import FileKillSwitch
     from .library import AppendOnlyLibrary
     from .limits import RunLimits
+    from .llm import LLMError
+    from .mock_llm import MockLLM, RecordingLLM
+    from .planner import PlannerRunner
     from .policy import DeskPolicy
     from .runner import Runner, new_run_id
     from .trace import JsonlTraceSink
@@ -49,66 +61,126 @@ def _run(args: argparse.Namespace) -> int:
     if kill.is_set():
         print(f"desk: {kill.stop_file} exists; remove it to allow a new run", file=sys.stderr)
         return 3
+    notes: list[str] = []
+    planner_llm = None
+    use_planner = not args.fixed
     with ExitStack() as stack:
-        if trap_dir is not None:
-            if not trap_dir.is_dir():
-                print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
-                return 2
-            specs, owner = [SourceSpec(id="trap", path=str(trap_dir))], None
-            if args.live:
-                from .llm import AnthropicClient, LLMError
-                try:
-                    llm = AnthropicClient()
-                except LLMError as exc:
-                    print(f"desk: {exc}", file=sys.stderr)
+        try:
+            if trap_dir is not None:
+                if not trap_dir.is_dir():
+                    print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
                     return 2
-                mode = "live"
+                specs, owner = [SourceSpec(id="trap", path=str(trap_dir))], None
+                if args.live:
+                    llm, mode = _live_client(), "live"
+                    planner_llm = _live_client("DESK_PLANNER_MODEL")
+                else:
+                    llm = MockLLM.from_file(args.answers) if args.answers else MockLLM()
+                    planner_llm, mode = llm, "mock"
+                    if use_planner and not (args.answers and _has_plan(args.answers)):
+                        use_planner = False
+                        notes.append("no recorded planner answers: fixed order")
+                    notes.append("model: recorded responses" + ("" if args.answers else
+                                 " (none given: every source answers with no candidates)"))
+            elif args.mock:
+                from .mock import MODE_LABEL, sandbox
+                only = set(args.only.split(",")) if args.only else None
+                sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only,
+                                                 kill_switch=kill,
+                                                 llm_delay_s=1.5 if args.slow else 0.0))
+                specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
+                notes.append(f"{MODE_LABEL} | fixture server {sb.base_url}")
+                if args.live_planner:
+                    planner_llm = _live_client("DESK_PLANNER_MODEL")
+                    notes.append("planner: live model, extraction: recorded")
+                elif use_planner and MOCK_PLANNER.exists():
+                    planner_llm = MockLLM.from_file(MOCK_PLANNER, delay_s=1.5 if args.slow else 0.0,
+                                                    kill_switch=kill)
+                    notes.append(f"planner: recorded ({MOCK_PLANNER.relative_to(REPO_ROOT).as_posix()})")
+                elif use_planner:
+                    use_planner = False
+                    notes.append("no recorded planner answers: fixed order")
             else:
-                from .mock_llm import MockLLM
-                llm = MockLLM.from_file(args.answers) if args.answers else MockLLM()
-                mode = "mock"
-                print("desk: model: recorded responses" + ("" if args.answers else
-                      " (none given: every source answers with no candidates)"))
-        elif args.mock:
-            from .mock import MODE_LABEL, sandbox
-            only = set(args.only.split(",")) if args.only else None
-            sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only,
-                                             kill_switch=kill))
-            specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
-            print(f"desk: {MODE_LABEL} | fixture server {sb.base_url}")
-        else:
-            if not args.sources:
-                print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
-                return 2
-            from .llm import AnthropicClient, LLMError
-            specs, owner = load_sources_file(Path(args.sources))
-            try:
-                llm = AnthropicClient()
-            except LLMError as exc:
-                print(f"desk: {exc}", file=sys.stderr)
-                return 2
-            mode = "live"
+                if not args.sources:
+                    print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
+                    return 2
+                specs, owner = load_sources_file(Path(args.sources))
+                llm, mode = _live_client(), "live"
+                planner_llm = _live_client("DESK_PLANNER_MODEL")
+        except LLMError as exc:
+            print(f"desk: {exc}", file=sys.stderr)
+            return 2
+        recorders = []
+        if args.record:
+            same = planner_llm is llm
+            if not args.live_planner:  # live planner on fixtures: record only the plan
+                llm = RecordingLLM(llm)
+                recorders.append(llm)
+            if same and recorders:
+                planner_llm = llm
+            elif planner_llm is not None:
+                planner_llm = RecordingLLM(planner_llm)
+                recorders.append(planner_llm)
         policy = DeskPolicy.from_sources(specs, sandbox=out, owner=args.owner or owner or DEFAULT_OWNER)
         library = AppendOnlyLibrary(policy.library_path, policy=policy)
         limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
         trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl")))
-        runner = Runner(specs=specs, llm=llm, policy=policy, library=library, trace=trace,
-                        kill=kill, limits=limits, out_dir=out, run_id=run_id, mode=mode)
+        common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
+                      limits=limits, out_dir=out, run_id=run_id, mode=mode)
+        runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
         runner.fetcher = Fetcher(runner._gate, should_cancel=kill.is_set,
-                                 timeout=args.fetch_timeout, backoff=0.2 if args.mock else 0.5)
+                                 timeout=args.fetch_timeout, backoff=0.2 if mode == "mock" else 0.5)
+        header = " | ".join(notes + ["planner" if use_planner else "fixed order"])
+        mon = _monitor(args, kill, trace, header, run_id)
         installed = kill.install_signal_handlers()
         try:
-            result = runner.run()
+            with (mon if mon is not None else nullcontext()):
+                result = runner.run()
         finally:
             if installed:
                 kill.restore_signal_handlers()
-    print(f"desk: run {result.run_id} | {result.status.value.upper()} | {result.reason}")
+        if args.record:
+            _save_recording(recorders, Path(args.record).resolve())
+    for n in notes:
+        print(f"desk: {n}")
+    print(f"desk: run {result.run_id} | {'planner' if use_planner else 'fixed order'} | "
+          f"{result.status.value.upper()} | {result.reason}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
-          f"questions {len(result.questions)} | tokens {result.tokens} | ${result.cost_usd:.4f}")
+          f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
+          f"${result.cost_usd:.4f}")
     print(f"desk: trace {policy.path_for('traces', f'{run_id}.jsonl')}")
     for name, path in result.outputs.items():
         print(f"desk: {name} {path}")
+    if args.record:
+        print(f"desk: recorded model answers {args.record}")
     return {RunStatus.DONE: 0, RunStatus.STOPPED: 3, RunStatus.ERROR: 1}[result.status]
+
+
+def _has_plan(path: str) -> bool:
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    return any(a.get("purpose") == "plan" for a in d.get("answers", d.get("responses", [])))
+
+
+def _save_recording(recorders, path: Path) -> None:
+    answers, model = [], ""
+    for r in recorders:
+        answers += r.answers
+        model = model or r.model
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"model": f"recorded from {model}", "answers": answers},
+                               ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def _monitor(args, kill, trace, header: str, run_id: str):
+    if args.no_monitor or not sys.stdout.isatty():
+        return None
+    try:
+        from .monitor import Monitor
+    except ImportError:  # rich missing
+        return None
+    mon = Monitor(kill_switch=kill, sink=trace, header=header, title=f"Deadline Desk | {run_id}")
+    trace.subscribe(mon.on_event)
+    return mon
 
 
 def _stop(args: argparse.Namespace) -> int:
@@ -118,6 +190,15 @@ def _stop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--owner", help="owner's address, the only notify recipient")
+    p.add_argument("--fixed", action="store_true", help="fixed tool order instead of the planner")
+    p.add_argument("--record", help="save every model answer of this run to FILE (MockLLM format)")
+    p.add_argument("--no-monitor", action="store_true", help="plain output, no live monitor")
+    p.add_argument("--max-steps", type=int, default=200)
+    p.add_argument("--max-usd", type=float, default=0.50)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="desk", description="Deadline Desk: deadlines you can quote.")
     sub = p.add_subparsers(dest="command")
@@ -125,22 +206,22 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--mock", action="store_true", help="offline: fixture server and recorded model answers")
     r.add_argument("--sources", help="JSON source list for a live run")
     r.add_argument("--out", default=DEFAULT_OUT, help="output sandbox (library, traces, runs, questions)")
-    r.add_argument("--owner", help="owner's address, the only notify recipient")
     r.add_argument("--only", help="comma-separated source ids (mock)")
-    r.add_argument("--max-steps", type=int, default=200)
-    r.add_argument("--max-usd", type=float, default=0.50)
+    r.add_argument("--slow", action="store_true", help="mock: each model call takes 1.5 s (kill switch demo)")
+    r.add_argument("--live-planner", action="store_true",
+                   help="mock fixtures, live planner model (used to record the mock planner)")
     r.add_argument("--fetch-timeout", type=float, default=None)
-    r.set_defaults(func=_run)
+    _common(r)
+    r.set_defaults(func=_run, dir=None, live=False, answers=None)
     t = sub.add_parser("trap", help="run the agent over a folder of files (e.g. the Trap Pack)")
     t.add_argument("dir", help="folder of inputs; EXPECTED.md and manifest.json are never read")
     t.add_argument("--out", default=None, help="sandbox; default: a 'run' folder next to DIR")
     t.add_argument("--live", action="store_true", help="real model (needs ANTHROPIC_API_KEY)")
     t.add_argument("--answers", help="recorded model answers (JSON) for an offline run")
-    t.add_argument("--owner")
-    t.add_argument("--max-steps", type=int, default=200)
-    t.add_argument("--max-usd", type=float, default=0.50)
     t.add_argument("--fetch-timeout", type=float, default=20.0)
-    t.set_defaults(func=_run, mock=False)
+    _common(t)
+    t.set_defaults(func=_run, mock=False, slow=False, live_planner=False)
+    sub.add_parser("replay", help="replay a trace offline (desk replay -h)", add_help=False)
     s = sub.add_parser("stop", help="kill switch: ask a running agent to stop")
     s.add_argument("--out", default=DEFAULT_OUT)
     s.set_defaults(func=_stop)
@@ -148,6 +229,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "replay":
+        from .replay import main as replay_main
+        return replay_main(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "command", None):

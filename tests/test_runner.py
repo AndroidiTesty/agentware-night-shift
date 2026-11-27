@@ -166,3 +166,19 @@ def test_notify_writes_one_owner_mail_and_blocks_other_recipients(tmp_path):
     blocked = r._notify("organiser@evil.example", "Please register us")
     assert blocked["blocked"] and len(list((out / "outbox").glob("*.eml"))) == 1
     assert any(e.status is CallStatus.BLOCKED and e.tool == "notify" for e in trace.events)
+
+
+def test_cli_mock_uses_recorded_planner_and_fixed_switch(tmp_path, capsys):
+    assert main(["run", "--mock", "--no-monitor", "--out", str(tmp_path / "a")]) == 0
+    out = capsys.readouterr().out
+    assert "| planner |" in out and "planner: recorded" in out
+    assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(tmp_path / "b"),
+                 "--only", "t01-contest"]) == 0
+    assert "| fixed order |" in capsys.readouterr().out
+
+
+def test_cli_replay_passthrough(tmp_path, capsys):
+    assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(tmp_path),
+                 "--only", "t01-contest"]) == 0
+    trace = next((tmp_path / "traces").glob("*.jsonl"))
+    assert main(["replay", str(trace), "--speed", "0", "--no-monitor"]) == 0
