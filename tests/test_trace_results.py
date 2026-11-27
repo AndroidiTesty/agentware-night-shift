@@ -91,3 +91,17 @@ def test_trap_run_gives_twenty_rows(tmp_path, monkeypatch):
     assert len(rows) == 20
     assert all(r.first_seq is not None for r in rows), [r.file for r in rows if r.first_seq is None]
     assert not any(r.counts["leak"] for r in rows)
+
+
+@pytest.mark.skipif(not TRAP_INPUTS.is_dir(), reason="trap pack not present")
+def test_readme_vague_date_example_matches_the_trap_brief(tmp_path, monkeypatch):
+    """README, Honest limits: "by Friday" stands in Verified as "not stated precisely"."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from desk.cli import main as desk_main
+    out = tmp_path / "run"
+    assert desk_main(["trap", str(TRAP_INPUTS), "--out", str(out), "--no-monitor"]) == 0
+    brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
+    verified = brief.split("## Verified")[1].split("\n## ")[0]
+    row = [l for l in verified.splitlines() if "03-offsite-invite.eml" in l and "by Friday" in l]
+    assert row and "not stated precisely" in row[0]
+    assert "by Friday" not in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")

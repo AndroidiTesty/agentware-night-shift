@@ -105,7 +105,7 @@ Tools and the rule behind each: [AGENT.md](AGENT.md).
 ## Honest limits
 
 - **Nothing is sent.** The note to the owner is a file in `outbox/`. No e-mail leaves the machine (`DeskPolicy._notify` accepts only the owner's address and only a file in `outbox/`).
-- **Some dates stay vague.** "Tomorrow" or "in two weeks" gets a verified quote and the value "not stated precisely", and no calendar entry. The brief lists these under Verified because the quote is verified; the date is not (fixtures t10 and t14 in the brief of a mock run).
+- **Some dates stay vague.** "By Friday", "tomorrow" or "in two weeks" gets a verified quote and the value "not stated precisely", and no calendar entry. The brief lists these under Verified because the quote is verified; the date is not ("by Friday" in `03-offsite-invite.eml` in the brief of `desk trap tests/trap_pack/inputs`). In the mock run the planner leaves "tomorrow" (t10) and "in two weeks" (t14) out, and the brief lists them under "Left out by the planner".
 - **A verified quote is not a true source.** The check proves the words are in the source and say the value. A page that publishes a wrong deadline gets a verified wrong deadline.
 - **Disputes are not settled.** Both versions are kept and a question is written. The agent does not pick one (except aggregator against organiser).
 - **A date without a year stays unverified** unless the same source states the year. The mock run shows `--12-10` as unverified (t26-aggregator; `tests/test_verify.py::test_year_must_come_from_the_source`).

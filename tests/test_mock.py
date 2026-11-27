@@ -216,3 +216,14 @@ def test_mock_brief_lists_lark_as_a_verified_deadline_in_the_calendar(tmp_path, 
     assert "Lark Open Data Grants" in verified
     assert "start | Lark" not in brief
     assert "20270501" in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
+
+
+def test_readme_vague_dates_t10_t14_are_listed_as_left_out_in_the_mock_brief(tmp_path, monkeypatch):
+    """README, Honest limits: in the mock run the planner leaves t10 and t14 out, and says so."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from desk.cli import main as desk_main
+    out = tmp_path / "out"
+    assert desk_main(["run", "--mock", "--no-monitor", "--out", str(out)]) == 0
+    brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
+    left = brief.split("## Left out by the planner")[1].split("\n## ")[0]
+    assert "- t10-moved: " in left and "- t14-two-weeks: " in left
