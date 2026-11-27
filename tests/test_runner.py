@@ -368,3 +368,11 @@ def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
     assert n == 2                                        # the date moved: a new note
     _, n = run(6, "manual")
     assert n == 3                                        # a person asked: the note is written
+
+
+def test_mock_summary_says_why_the_cost_is_zero_and_what_the_live_run_cost(tmp_path, capsys):
+    assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(tmp_path),
+                 "--only", "t01-contest"]) == 0
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("desk: sources "))
+    assert "$0.0000 (recorded answers, no model called; the live run in traces/" in line
+    assert "cost $0.2261)" in line

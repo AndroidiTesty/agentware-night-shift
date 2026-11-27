@@ -26,7 +26,7 @@ desk run --mock
 
 ```
 desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
-desk: sources 28 | new versions 40 | questions 7 | steps 74 | tokens 197012 | $0.0000
+desk: sources 28 | new versions 40 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; the live run in traces/20261127T190453Z-6bc5.jsonl cost $0.2261)
 desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
 desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md
 desk: ics desk_out\runs\20261127T192307Z-6c5e\deadlines.ics

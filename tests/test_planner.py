@@ -196,6 +196,7 @@ def test_long_final_reason_is_kept_whole_in_trace_and_shortened_only_at_a_word(t
     assert end.data["reason"].endswith("two are disputed between two sources each.")
     from desk.trace_events import clip_words
     short = clip_words(res.reason)
-    assert len(short) <= 200 and short.endswith("…")
-    assert res.reason.startswith(short[:-1]) and res.reason[len(short) - 1] == " "
-    assert "dispu…" not in end.summary
+    assert len(short) <= 200 and short.endswith(" ...")
+    kept = short[:-4]
+    assert res.reason.startswith(kept) and res.reason[len(kept)] in " ,;:"
+    assert "dispu ..." not in end.summary and "dispu" not in short.split()[-2]

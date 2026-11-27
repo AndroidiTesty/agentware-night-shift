@@ -45,14 +45,15 @@ def excerpt(text: str, limit: int = EXCERPT_CHARS) -> str:
 
 
 def clip_words(text: str, limit: int = 200) -> str:
-    """Shorten for display at a word boundary, never inside a word; the full text stays elsewhere."""
+    """Shorten for display at a word boundary, never inside a word; the full text stays elsewhere.
+    The mark is ASCII " ..." so any console shows it."""
     text = " ".join((text or "").split())
     if len(text) <= limit:
         return text
-    cut = text[: limit - 1]
+    cut = text[: limit - 4]
     if " " in cut:
         cut = cut[: cut.rfind(" ")]
-    return cut.rstrip(" ,;:") + "…"
+    return cut.rstrip(" ,;:") + " ..."
 
 
 def run_start(run_id: str, *, trigger: str = "manual", mode: str = "live", model: str = "",

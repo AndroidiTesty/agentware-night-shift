@@ -164,7 +164,7 @@ def _run(args: argparse.Namespace) -> int:
           f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
           f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
-          f"${result.cost_usd:.4f}")
+          f"${result.cost_usd:.4f}{_cost_note(mode, result.cost_usd)}")
     print(f"desk: trace {policy.path_for('traces', f'{run_id}.jsonl')}")
     for name, path in result.outputs.items():
         print(f"desk: {name} {path}")
@@ -188,6 +188,21 @@ def _save_recording(recorders, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"model": f"recorded from {model}", "answers": answers},
                                ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def _cost_note(mode: str, cost: float) -> str:
+    """A replayed run costs nothing; say so, and what the committed live run cost."""
+    if mode != "mock" or cost:
+        return ""
+    for t in sorted((REPO_ROOT / "traces").glob("*.jsonl"), reverse=True):
+        try:
+            end = json.loads(t.read_text(encoding="utf-8").splitlines()[-1])
+        except (OSError, ValueError, IndexError):
+            continue
+        if end.get("type") == "run_end" and end.get("data", {}).get("cost_usd"):
+            return (f" (recorded answers, no model called; the live run in traces/{t.name} "
+                    f"cost ${float(end['data']['cost_usd']):.4f})")
+    return " (recorded answers, no model called)"
 
 
 def _monitor(args, kill, trace, header: str, run_id: str):
