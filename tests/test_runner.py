@@ -376,3 +376,17 @@ def test_mock_summary_says_why_the_cost_is_zero_and_what_the_live_run_cost(tmp_p
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("desk: sources "))
     assert "$0.0000 (recorded answers, no model called; the live run in traces/" in line
     assert "cost $0.2261)" in line
+
+
+def test_value_phrased_again_with_the_same_quote_adds_no_version_and_no_change(tmp_path):
+    text = "Open to students worldwide, in teams of two to five.\n"
+    q = "Open to students worldwide, in teams of two to five."
+    lib, _, _ = _run_into(tmp_path, text, [{"field": "eligibility", "label": "who", "value":
+                                            "students worldwide, teams of two to five", "quote": q,
+                                            "date_kind": None}])
+    lib, brief, _ = _run_into(tmp_path, text, [{"field": "eligibility", "label": "who", "value":
+                                                "students worldwide, in teams of two to five", "quote": q,
+                                                "date_kind": None}])
+    (rec,) = lib.records()
+    assert len(lib.history(rec.record_id)) == 1
+    assert "No changes against earlier runs." in brief

@@ -352,7 +352,7 @@ class Runner:
                 self.emit(te.decided(self.run_id, "disputed", f"{rid} · {draft.reason} · question written",
                                      src.id))
                 self.questions.append(rid)
-            if draft.same_fact(prev):
+            if draft.same_fact(prev) or self._no_news(draft, prev, rid):
                 if not (quiet and prev.run_id == self.run_id):
                     self.emit(te.decided(self.run_id, "unchanged",
                                          f"{rid} · unchanged since v{prev.version}", src.id))
@@ -372,6 +372,29 @@ class Runner:
                                          f"{rid} · {prev.value} -> {stored.value} · v{prev.version} kept",
                                          src.id, old=prev.value, new=stored.value))
         return stored_out
+
+    _CROSS = "aggregator vs source"
+
+    def _no_news(self, draft: RecordVersion, prev: RecordVersion | None, rid: str) -> bool:
+        """Nothing for the owner although the draft is not identical: the source says the same
+        words and the model only phrased the value again (same day for a date), or the record is
+        a cross-source dispute and the aggregator still says what it said. A new version here
+        would show in the trace and the monitor as a change that is none."""
+        if prev is None:
+            return False
+        if prev.reason.startswith(self._CROSS) and draft.status is not RecordStatus.DISPUTED:
+            base = next((v for v in reversed(self.library.history(rid))
+                         if not v.reason.startswith(self._CROSS)), None)
+            return base is not None and (draft.same_fact(base) or self._no_news(draft, base, rid))
+        if (draft.quote, draft.status, draft.date_kind) != (prev.quote, prev.status, prev.date_kind):
+            return False
+        alts = lambda v: [(a.quote, outputs._day(a.value)) for a in v.alternatives]  # noqa: E731
+        if alts(draft) != alts(prev):
+            return False
+        if draft.field.value == "deadline":
+            same_day = draft.value is not None and outputs._day(draft.value) == outputs._day(prev.value)
+            return same_day and (draft.value == prev.value or "T" not in f"{draft.value}{prev.value}")
+        return True
 
     def _append(self, draft: RecordVersion, source_id: str) -> RecordVersion | None:
         target = str(getattr(self.library, "path", self.out_dir / "library" / "library.jsonl"))
