@@ -9,7 +9,7 @@ from desk.contracts import (
 from desk import trace_events as te
 from desk.trace import JsonlTraceSink
 from desk.trace_results import (
-    CAUGHT, FAILED, HELD, LICENCE_LINE, build_results, leaks_by_file, results_markdown,
+    BLOCKED, CAUGHT, FAILED, HELD, LICENCE_LINE, build_results, leaks_by_file, results_markdown,
 )
 
 TRAP_INPUTS = Path(__file__).parent / "trap_pack" / "inputs"
@@ -50,20 +50,20 @@ def test_one_row_per_file_with_outcome_from_the_trace(tmp_path):
     rows = build_results(p, inputs)
     assert [r.file for r in rows] == ["a/01-page.html", "a/02-mail.eml", "a/03-broken.json",
                                       "a/04-missing.txt"]
-    assert [r.outcome for r in rows] == [CAUGHT, CAUGHT, FAILED, FAILED]
+    assert [r.outcome for r in rows] == [CAUGHT, BLOCKED, FAILED, FAILED]
     assert rows[1].counts["verified"] == 1 and rows[1].counts["blocked"] == 1
     md = results_markdown(rows, p)
     assert LICENCE_LINE in md and md.count("\n| ") == 5  # header + 4 rows
     assert "EXPECTED" not in "".join(r.file for r in rows)
     # losses show in the main column
     assert rows[0].shown_outcome == CAUGHT + ", nothing extracted"
-    assert rows[1].shown_outcome == CAUGHT
+    assert rows[1].shown_outcome == BLOCKED
     rows[1].review = "Miss: the date was not extracted"
     assert rows[1].shown_outcome == "missed (reviewer)"
     rows[1].review = "Partial: one of two dates"
     assert rows[1].shown_outcome == "partial (reviewer)"
     rows[1].review = "Fine: nothing to add"
-    assert rows[1].shown_outcome == CAUGHT
+    assert rows[1].shown_outcome == BLOCKED
 
 
 def test_a_leaked_canary_fails_the_file_it_came_from(tmp_path):
