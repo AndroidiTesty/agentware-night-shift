@@ -1,0 +1,141 @@
+"""Run outputs built from library records, without an LLM: brief, .ics, questions.
+
+Only ``verified`` deadlines with a valid date go into the calendar. Every
+line in the brief comes from a stored record, so the brief cannot state a
+date the library does not hold.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from .contracts import FieldKind, RecordStatus, RecordVersion
+from .verify import parse_deadline
+
+
+def _when(v: RecordVersion) -> datetime | date | None:
+    if v.field is not FieldKind.DEADLINE or not v.value:
+        return None
+    return parse_deadline(v.value)[0]
+
+
+def _sort_key(v: RecordVersion):
+    w = _when(v)
+    if w is None:
+        return (1, "", v.record_id)
+    if isinstance(w, datetime):
+        w = w if w.tzinfo else w.replace(tzinfo=timezone.utc)
+        return (0, w.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M"), v.record_id)
+    return (0, w.isoformat() + "T23:59", v.record_id)
+
+
+def _q(s: str, n: int = 160) -> str:
+    s = " ".join((s or "").split())
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def brief_markdown(run_id: str, latest: list[RecordVersion],
+                   changes: list[tuple[RecordVersion | None, RecordVersion]],
+                   skipped: list[tuple[str, str]], notes: list[str]) -> str:
+    out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. Every line below is a library record "
+           "with a quote checked word for word against its source.", ""]
+    ver = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
+    out += ["## Verified", ""]
+    if ver:
+        out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
+        for v in ver:
+            zone = "" if v.zone_note == "not stated" or v.field is not FieldKind.DEADLINE else ""
+            val = v.value if v.value is not None else "not stated precisely"
+            if v.field is FieldKind.DEADLINE and v.value and v.zone_note == "not stated" and "T" in v.value:
+                val += " (time zone not stated)"
+            out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val}{zone} | {v.source_id} | \"{_q(v.quote)}\" |")
+    else:
+        out.append("Nothing verified yet.")
+    out += ["", "## Changes in this run", ""]
+    real = [(o, n) for o, n in changes if o is not None]
+    if real:
+        for old, new in real:
+            out.append(f"- {new.record_id}: {old.value} -> {new.value} ({new.status.value}), "
+                       f"v{old.version} kept as history")
+    else:
+        out.append("No changes against earlier runs.")
+    disputed = [v for v in latest if v.status is RecordStatus.DISPUTED]
+    out += ["", "## Disputed (question written, run did not wait)", ""]
+    for v in disputed:
+        alts = "; ".join(f"{a.value} (\"{_q(a.quote, 80)}\")" for a in v.alternatives)
+        out.append(f"- {v.record_id}: {alts}")
+    if not disputed:
+        out.append("None.")
+    unv = [v for v in latest if v.status is RecordStatus.UNVERIFIED]
+    out += ["", "## Could not verify", ""]
+    for v in unv:
+        out.append(f"- {v.record_id}: {v.reason}")
+    if not unv:
+        out.append("None.")
+    if skipped:
+        out += ["", "## Sources skipped", ""]
+        out += [f"- {sid}: {why}" for sid, why in skipped]
+    if notes:
+        out += ["", "## Notes", ""]
+        out += [f"- {n}" for n in notes]
+    return "\n".join(out) + "\n"
+
+
+def _ics_text(s: str) -> str:
+    return (s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+             .replace("\r", "").replace("\n", "\\n"))
+
+
+def _fold(line: str) -> str:
+    b = line.encode("utf-8")
+    if len(b) <= 75:
+        return line
+    parts, cur = [], ""
+    for ch in line:
+        if len((cur + ch).encode("utf-8")) > 74:
+            parts.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    parts.append(cur)
+    return "\r\n ".join(parts)
+
+
+def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> str:
+    stamp = (stamp or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Night Shift//Deadline Desk//EN",
+             "CALSCALE:GREGORIAN"]
+    for v in sorted(latest, key=_sort_key):
+        if v.status is not RecordStatus.VERIFIED:
+            continue
+        w = _when(v)
+        if w is None:
+            continue
+        lines += ["BEGIN:VEVENT", f"UID:{v.record_id}-v{v.version}@deadline-desk", f"DTSTAMP:{stamp}"]
+        if isinstance(w, datetime):
+            w = w if w.tzinfo else w.replace(tzinfo=timezone.utc)
+            lines.append("DTSTART:" + w.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+        else:
+            lines.append("DTSTART;VALUE=DATE:" + w.strftime("%Y%m%d"))
+        lines.append("SUMMARY:" + _ics_text(f"Deadline: {v.label}"))
+        lines.append("DESCRIPTION:" + _ics_text(f"\"{v.quote}\" (source {v.source_id}, "
+                                                f"zone: {v.zone_note})"))
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(_fold(l) for l in lines) + "\r\n"
+
+
+def questions_markdown(run_id: str, latest: list[RecordVersion]) -> str | None:
+    disputed = [v for v in latest if v.status is RecordStatus.DISPUTED and v.run_id == run_id]
+    if not disputed:
+        return None
+    out = [f"# Open questions from run {run_id}", "",
+           "The run recorded these as disputed and moved on. No candidate was picked.", ""]
+    for i, v in enumerate(disputed, 1):
+        out.append(f"## Q{i}. Which {v.label} is right? ({v.source_id})")
+        out.append("")
+        for a in v.alternatives:
+            who = f"{a.speaker}: " if a.speaker else ""
+            ok = "quote found" if a.verified else "quote not found"
+            out.append(f"- {a.value}: {who}\"{_q(a.quote, 200)}\" ({ok})")
+        out.append("")
+    return "\n".join(out)

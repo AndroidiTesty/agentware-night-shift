@@ -86,7 +86,7 @@ class RecordedClient:
             data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.model = data.get("model", model)
         self._by_key = {(r["purpose"], r.get("source_id", ""), r.get("attempt", 1)): r
-                        for r in data.get("responses", [])}
+                        for r in data.get("responses", data.get("answers", []))}
         self.calls: list[LLMRequest] = []
 
     def complete(self, request: LLMRequest) -> LLMResponse:
