@@ -42,11 +42,16 @@ How a source becomes records:
 1. Load it: fetch for web sources, read_file for local files.
 2. extract it: a separate model reads the text and returns candidate facts,
    each with a quote.
-3. verify_quote the candidates. Code checks each quote word for word against
-   the source text and checks that the quote states the value.
-4. library_write the candidates you want kept. Unverified ones are stored as
-   unverified with the reason; that is useful too. The library only adds new
-   versions; nothing is ever overwritten or deleted.
+3. Decide which candidates matter (deadlines, fees, eligibility for the owner)
+   and call skip, with a reason, for the ones that do not (e.g. a billing
+   period, a date that is not a deadline).
+4. verify_quote the rest. Code checks each quote word for word against the
+   source text and that the quote states the value, and keeps the result in the
+   library at once, so a stopped run keeps its checked work. Unverified ones are
+   kept as unverified with the reason; that is useful too.
+5. library_write confirms what is kept. The library only adds new versions;
+   nothing is ever overwritten or deleted. A skip after verify_quote adds a
+   version marked "skipped by planner"; it removes nothing.
 
 When candidates for the same thing disagree, the library marks the record
 disputed. Ask one short question with ask_question and move on.
@@ -80,8 +85,12 @@ TOOLS = [
           {"source_id": _SID}, ["source_id"]),
     _tool("extract", "Find candidate deadlines, fees and eligibility conditions in a loaded "
           "source. Returns candidates with ids, values and quotes.", {"source_id": _SID}, ["source_id"]),
-    _tool("verify_quote", "Check candidates deterministically: quote present in the source "
-          "text, and value stated by the quote.", {"candidate_ids": _IDS}, ["candidate_ids"]),
+    _tool("verify_quote", "Check candidates deterministically (quote present in the source "
+          "text, value stated by the quote) and keep the result in the library at once. "
+          "Pass only candidates you want kept.", {"candidate_ids": _IDS}, ["candidate_ids"]),
+    _tool("skip", "Leave candidates out of the library, with a reason. Binding: later "
+          "verify_quote or library_write calls ignore them.",
+          {"candidate_ids": _IDS, "reason": {"type": "string"}}, ["candidate_ids", "reason"]),
     _tool("library_write", "Append candidates to the library as new record versions. Status "
           "comes from verify_quote.", {"candidate_ids": _IDS}, ["candidate_ids"]),
     _tool("ask_question", "Write one question for the owner about a record, e.g. a disputed "
@@ -124,6 +133,7 @@ class PlannerRunner(Runner):
         self.loaded: dict[str, Source] = {}
         self.cands: dict[str, tuple[Candidate, Source]] = {}
         self.drafts: dict[str, RecordVersion] = {}
+        self.skipped_cands: dict[str, str] = {}  # candidate id -> planner's reason
         self.outputs_written: dict[str, str] = {}
         self.turns = 0
 
@@ -306,6 +316,9 @@ class PlannerRunner(Runner):
         out = []
         touched: set[str] = set()
         for cid in candidate_ids:
+            if cid in self.skipped_cands:
+                out.append({"id": cid, "skipped": self.skipped_cands[cid]})
+                continue
             try:
                 d = self._draft_for(cid)
             except _ToolError as exc:
@@ -320,7 +333,7 @@ class PlannerRunner(Runner):
         by_src: dict[str, list[RecordVersion]] = {}
         srcs: dict[str, Source] = {}
         for cid, d in self.drafts.items():
-            if d.record_id in record_ids:
+            if d.record_id in record_ids and cid not in self.skipped_cands:
                 src = self.cands[cid][1]
                 srcs[src.id] = src
                 by_src.setdefault(src.id, []).append(d)
@@ -334,11 +347,38 @@ class PlannerRunner(Runner):
     def _t_library_write(self, candidate_ids: list[str]) -> dict[str, Any]:
         errors, touched = [], set()
         for cid in dict.fromkeys(candidate_ids):
+            if cid in self.skipped_cands:
+                errors.append(f"{cid} was skipped: {self.skipped_cands[cid]}")
+                continue
             try:
                 touched.add(self._draft_for(cid).record_id)
             except _ToolError as exc:
                 errors.append(str(exc))
         return {"stored": self._store_records(touched), "errors": errors}
+
+    def _t_skip(self, candidate_ids: list[str], reason: str) -> dict[str, Any]:
+        reason = " ".join(str(reason).split())[:200] or "not relevant"
+        out = []
+        for cid in dict.fromkeys(candidate_ids):
+            c, src = self._cand(cid)
+            self.skipped_cands[cid] = reason
+            stored = self.library.latest(c.record_id)
+            note = "left out"
+            if stored is not None and stored.run_id == self.run_id and \
+                    not stored.reason.startswith("skipped by planner"):
+                # Already kept by verify_quote: append a version that says so.
+                from dataclasses import replace
+                draft = replace(stored, status=RecordStatus.UNVERIFIED, version=0, prev_version=None,
+                                reason=f"skipped by planner: {reason}", alternatives=(),
+                                created_at=utc_now())
+                if self._append(draft, src.id):
+                    self.versions_written += 1
+                note = "already kept at verify_quote; new version marks it skipped"
+            self.emit(te.decided(self.run_id, "skip_candidate",
+                                 f"{c.record_id} · skipped by planner · {reason}", src.id,
+                                 excerpt=c.quote, candidate=cid, note=note))
+            out.append({"id": cid, "record_id": c.record_id, "result": note})
+        return {"skipped": out}
 
     def _t_ask_question(self, record_id: str, question: str) -> dict[str, Any]:
         q = " ".join(str(question).split())[:400]

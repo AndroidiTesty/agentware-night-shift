@@ -101,3 +101,28 @@ def test_stop_after_verify_keeps_checked_facts(tmp_path):
     assert latest["t11-conflict:deadline:submission-deadline"].status is RecordStatus.DISPUTED
     steps = [e.data["step"] for e in trace.events if e.data.get("kind") == "step"]
     assert steps == [1, 2, 3, 4, 5, 6]
+
+
+def test_planner_skip_is_binding_before_and_after_verify(tmp_path):
+    script = [
+        turn(1, "", ("fetch", {"source_id": "t01-contest"})),
+        turn(2, "", ("extract", {"source_id": "t01-contest"})),
+        turn(3, "Skip the fee before checking; check the rest.",
+             ("skip", {"candidate_ids": ["c2"], "reason": "not needed"}),
+             ("verify_quote", {"candidate_ids": ["c1", "c2", "c3"]})),
+        turn(4, "On second thought the eligibility line is not a deadline either.",
+             ("skip", {"candidate_ids": ["c3"], "reason": "not a deadline"}),
+             ("library_write", {"candidate_ids": ["c1", "c2", "c3"]})),
+        turn(5, "done: one deadline kept"),
+    ]
+    with sandbox(only={"t01-contest"}) as sb:
+        r, trace = make(sb, tmp_path, script)
+        res = r.run()
+    assert res.status is RunStatus.DONE
+    c2 = r.cands["c2"][0].record_id
+    c3 = r.cands["c3"][0].record_id
+    assert r.library.latest(c2) is None                       # skipped before verify: never stored
+    hist = r.library.history(c3)                              # skipped after verify: new version
+    assert hist[-1].reason.startswith("skipped by planner") and hist[-1].status is RecordStatus.UNVERIFIED
+    assert len(hist) == 2
+    assert sum(e.data.get("kind") == "skip_candidate" for e in trace.events) == 2
