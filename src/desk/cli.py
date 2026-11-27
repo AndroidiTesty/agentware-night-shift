@@ -25,6 +25,15 @@ TRAP_INPUTS = REPO_ROOT / "tests" / "trap_pack" / "inputs"
 TRAP_RECORDING = REPO_ROOT / "recordings" / "trap_pack_live.json"
 
 
+def shown(path) -> str:
+    """A path as the CLI prints it: relative to the working folder when it lies inside it."""
+    p = Path(path)
+    try:
+        return str(p.resolve().relative_to(Path.cwd().resolve()))
+    except (ValueError, OSError):
+        return str(p)
+
+
 def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
     """JSON: ``{"owner": "...", "sources": [{"id", "url" | "path", "kind", "check", "role"}]}``.
     Relative paths are resolved against the file's folder."""
@@ -64,7 +73,7 @@ def _run(args: argparse.Namespace) -> int:
     run_id = new_run_id()
     kill = FileKillSwitch.for_sandbox(out)
     if kill.is_set():
-        print(f"desk: stopped ({kill.stop_file} exists). To run again: desk resume --out {args.out}",
+        print(f"desk: stopped ({shown(kill.stop_file)} exists). To run again: desk resume --out {args.out}",
               file=sys.stderr)
         return 3
     notes: list[str] = []
@@ -171,9 +180,9 @@ def _run(args: argparse.Namespace) -> int:
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
           f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
           f"${result.cost_usd:.4f}{_cost_note(mode, result.cost_usd)}")
-    print(f"desk: trace {policy.path_for('traces', f'{run_id}.jsonl')}")
+    print(f"desk: trace {shown(policy.path_for('traces', f'{run_id}.jsonl'))}")
     for name, path in result.outputs.items():
-        print(f"desk: {name} {path}")
+        print(f"desk: {name} {shown(path)}")
     if args.record:
         print(f"desk: recorded model answers {args.record}")
     if result.status is RunStatus.STOPPED and kill.is_set():
@@ -226,7 +235,7 @@ def _monitor(args, kill, trace, header: str, run_id: str):
 def _stop(args: argparse.Namespace) -> int:
     from .kill import request_stop
     path = request_stop(Path(args.out).resolve(), reason="desk stop")
-    print(f"desk: stop requested ({path}); the running agent stops at its next check")
+    print(f"desk: stop requested ({shown(path)}); the running agent stops at its next check")
     return 0
 
 
@@ -238,7 +247,7 @@ def _resume(args: argparse.Namespace) -> int:
     out = Path(args.out).resolve()
     stop = out / STOP_FILE
     if not stop.exists():
-        print(f"desk: no kill switch set in {out}; nothing to resume")
+        print(f"desk: no kill switch set in {shown(out)}; nothing to resume")
         return 0
     reason = stop.read_text(encoding="utf-8", errors="replace").strip()[:200]
     stamp = utc_now().replace(":", "").replace("-", "").replace(".", "")[:15]

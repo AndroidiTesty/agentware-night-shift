@@ -390,3 +390,19 @@ def test_value_phrased_again_with_the_same_quote_adds_no_version_and_no_change(t
     (rec,) = lib.records()
     assert len(lib.history(rec.record_id)) == 1
     assert "No changes against earlier runs." in brief
+
+
+def test_cli_prints_paths_relative_to_the_working_folder(tmp_path, capsys, monkeypatch):
+    import os
+    monkeypatch.chdir(tmp_path)
+    assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", "sb", "--only", "t01-contest"]) == 0
+    lines = [l for l in capsys.readouterr().out.splitlines()
+             if l.startswith(("desk: trace ", "desk: brief ", "desk: ics "))]
+    assert len(lines) == 3
+    for l in lines:
+        path = l.split(" ", 2)[2]
+        assert path.startswith("sb" + os.sep) and not os.path.isabs(path)
+        assert (tmp_path / path).exists()
+    from desk.cli import shown
+    outside = tmp_path.parent / "elsewhere.txt"
+    assert shown(outside) == str(outside)            # outside the working folder: as it is
