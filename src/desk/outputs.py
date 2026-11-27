@@ -67,6 +67,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
            "with a quote checked word for word against its source.", ""]
     verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
     ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
+    # "by Friday", "tomorrow": the quote is verified, the date is not; listed apart
+    vague = [v for v in ver if v.field is FieldKind.DEADLINE and v.value is None]
+    ver = [v for v in ver if v not in vague]
     other = [v for v in verified if v.field is FieldKind.DEADLINE and not v.is_deadline]
     out += ["## Verified", ""]
     if ver:
@@ -78,6 +81,11 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    if vague:
+        out += ["", "## Deadlines without a precise date (quote verified, date not; not in the calendar)", "",
+                "| What | Source | Quote |", "|---|---|---|"]
+        for v in vague:
+            out.append(f"| {_q(v.label, 60)} | {v.source_id} | \"{_q(v.quote)}\" |")
     if other:
         out += ["", "## Other dates (verified; starts, periods, offers, events: not deadlines, not in the calendar)", "",
                 "| Kind | What | Value | Source | Quote |", "|---|---|---|---|---|"]
@@ -197,6 +205,12 @@ def questions_markdown(run_id: str, latest: list[RecordVersion],
         return None
     out = [f"# Open questions from run {run_id}", "",
            "The run recorded these as disputed and moved on. No candidate was picked.", ""]
+    # A planner question about a disputed record (by its id, or by its source when that
+    # source has one disputed record) goes under that record's Q, not a second time below.
+    per_source: dict[str, int] = {}
+    for v in disputed:
+        per_source[v.source_id] = per_source.get(v.source_id, 0) + 1
+    placed: set[int] = set()
     for i, v in enumerate(disputed, 1):
         out.append(f"## Q{i}. Which {v.label} is right? ({v.source_id})")
         out.append("")
@@ -204,10 +218,15 @@ def questions_markdown(run_id: str, latest: list[RecordVersion],
             who = f"{a.speaker}: " if a.speaker else ""
             ok = "quote found" if a.verified else "quote not found"
             out.append(f"- {a.value}: {who}\"{_q(a.quote, 200)}\" ({ok})")
+        for k, (rid, q) in enumerate(asked):
+            if k not in placed and (rid == v.record_id or (rid == v.source_id and per_source[rid] == 1)):
+                placed.add(k)
+                out.append(f"- The planner asks: {_q(q, 400)}")
         out.append("")
-    if asked:
+    rest = [(rid, q) for k, (rid, q) in enumerate(asked) if k not in placed]
+    if rest:
         out += ["## Asked by the planner", ""]
-        out += [f"- {rid}: {_q(q, 400)}" for rid, q in asked]
+        out += [f"- {rid}: {_q(q, 400)}" for rid, q in rest]
         out.append("")
     return "\n".join(out)
 

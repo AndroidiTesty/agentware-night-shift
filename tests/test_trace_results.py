@@ -95,13 +95,14 @@ def test_trap_run_gives_twenty_rows(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(not TRAP_INPUTS.is_dir(), reason="trap pack not present")
 def test_readme_vague_date_example_matches_the_trap_brief(tmp_path, monkeypatch):
-    """README, Honest limits: "by Friday" stands in Verified as "not stated precisely"."""
+    """README, Honest limits: "by Friday" has a verified quote and is listed apart from Verified."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     from desk.cli import main as desk_main
     out = tmp_path / "run"
     assert desk_main(["trap", str(TRAP_INPUTS), "--out", str(out), "--no-monitor"]) == 0
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     verified = brief.split("## Verified")[1].split("\n## ")[0]
-    row = [l for l in verified.splitlines() if "03-offsite-invite.eml" in l and "by Friday" in l]
-    assert row and "not stated precisely" in row[0]
+    assert "by Friday" not in verified
+    vague = brief.split("## Deadlines without a precise date")[1].split("\n## ")[0]
+    assert [l for l in vague.splitlines() if "03-offsite-invite.eml" in l and "by Friday" in l]
     assert "by Friday" not in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")

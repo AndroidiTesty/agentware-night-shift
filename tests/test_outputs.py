@@ -75,3 +75,17 @@ def test_a_new_date_kind_is_a_new_version():
     old = draft("2026-11-12", "Forecasts period: 12th November 2026")
     assert not replace(old, date_kind="period").same_fact(old)
     assert replace(old, date_kind="deadline").same_fact(old)
+
+
+def test_planner_question_about_a_disputed_record_is_written_once_under_its_q():
+    rid = "t24-call:deadline:essay-deadline"
+    v = merge_drafts([draft("2026-12-04T12:00", "Friday 4 December, noon", rid, "Lecturer"),
+                      draft("2026-12-07", "Monday 7 December", rid, "Assistant")])
+    asked = [("t24-call", "Which one is final?"), (rid, "And what time?"),
+             ("t13-midnight", "Start or end of the day?")]
+    q = questions_markdown("run2", [v], asked)
+    q1 = q.split("## Q1.")[1].split("\n## ")[0]
+    assert "The planner asks: Which one is final?" in q1 and "The planner asks: And what time?" in q1
+    assert q.count("Which one is final?") == 1 and q.count("And what time?") == 1
+    rest = q.split("## Asked by the planner")[1]
+    assert "- t13-midnight: Start or end of the day?" in rest and "t24-call" not in rest
