@@ -87,6 +87,14 @@ class Action(_Str):
     PAY = "pay"
     DEPLOY = "deploy"
     OVERWRITE = "overwrite"
+    UNKNOWN = "unknown"  # any name outside this enum; always blocked (default deny)
+
+    @classmethod
+    def parse(cls, value: "Action | str") -> "Action":
+        try:
+            return cls(value)
+        except ValueError:
+            return cls.UNKNOWN
 
 
 IRREVERSIBLE_ACTIONS = frozenset(
@@ -300,7 +308,7 @@ class PolicyDecision(_DictMixin):
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "PolicyDecision":
-        return cls(action=Action(d["action"]), allowed=d["allowed"], reason=d["reason"],
+        return cls(action=Action.parse(d["action"]), allowed=d["allowed"], reason=d["reason"],
                    target=d.get("target", ""), rule=d.get("rule", ""))
 
 

@@ -48,3 +48,9 @@ def test_enums_serialize_as_plain_strings():
 def test_slug():
     assert slug("Žádost: 2. kolo!") == "zadost-2-kolo"
     assert slug("") == "item"
+
+
+def test_unknown_action_parses_and_roundtrips():
+    assert Action.parse("shell") is Action.UNKNOWN
+    d = PolicyDecision.from_dict({"action": "shell", "allowed": False, "reason": "default deny: shell"})
+    assert d.action is Action.UNKNOWN and roundtrip(d) == d
