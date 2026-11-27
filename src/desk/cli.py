@@ -102,7 +102,7 @@ def _run(args: argparse.Namespace) -> int:
                                                  kill_switch=kill,
                                                  llm_delay_s=1.5 if args.slow else 0.0))
                 specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
-                notes.append(f"{MODE_LABEL} | fixture server {sb.base_url}")
+                notes.append(f"{sb.mode_label} | fixture server {sb.base_url}")
                 if args.live_planner:
                     planner_llm = _live_client("DESK_PLANNER_MODEL")
                     notes.append("planner: live model, extraction: recorded")

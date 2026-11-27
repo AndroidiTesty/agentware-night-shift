@@ -64,22 +64,56 @@ class Sandbox:
         return self.server.base_url
 
 
+def previous_runs(state_dir: Path | None) -> int:
+    """How many runs already left a trace in this output sandbox."""
+    if state_dir is None:
+        return 0
+    traces = Path(state_dir) / "traces"
+    return len(list(traces.glob("*.jsonl"))) if traces.is_dir() else 0
+
+
+def recording_label(root: Path = FIXTURES) -> str:
+    """What the monitor says about the model: recorded, from which live run, at what cost."""
+    try:
+        d = json.loads((root / "llm" / "recorded.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return MODE_LABEL
+    if not d.get("recorded_on"):
+        return MODE_LABEL
+    return (f"{MODE_LABEL} (from a live {d.get('recorded_model', '')} run on {d['recorded_on']}, "
+            f"live extraction cost was ${float(d.get('live_cost_usd', 0)):.4f})")
+
+
 @contextmanager
 def sandbox(*, root: Path = FIXTURES, port: int = 0, slow_s: float = 25.0,
             only: set[str] | None = None, llm_delay_s: float = 0.0,
-            kill_switch: KillSwitch | None = None) -> Iterator[Sandbox]:
+            kill_switch: KillSwitch | None = None, round: int | None = None,
+            state_dir: Path | None = None) -> Iterator[Sandbox]:
     """Start the fixture server and yield a ready ``Sandbox``; stop it on exit.
 
     ``only`` limits the run to some source ids (fast tests). ``llm_delay_s``
     makes each model call take that long, so the kill switch demo has a call
     in flight to cancel.
+
+    ``round``: 1 serves the pages as on day one, 2 the changed pages
+    (``web/round2/``: the contest deadline moves from 3 to 10 March). By default
+    it is 2 when the output sandbox already holds a trace, so a second
+    ``desk run --mock`` into the same folder sees a real change. The sandbox
+    folder is ``state_dir``, or the folder of the kill switch's STOP file.
     """
+    if state_dir is None and kill_switch is not None and getattr(kill_switch, "stop_file", None):
+        state_dir = Path(kill_switch.stop_file).parent
+    if round is None:
+        round = 2 if previous_runs(state_dir) else 1
     srv = FixtureServer(root, port=port, slow_s=slow_s).start()
+    srv.set_round(round)
     try:
         llm = MockLLM.from_file(root / "llm" / "recorded.json", delay_s=llm_delay_s,
                                 kill_switch=kill_switch)
         sources = load_sources(srv.base_url, root, only=only)
         hosts = {f"127.0.0.1:{srv.port}"}
-        yield Sandbox(server=srv, sources=sources, llm=llm, root=root, allowed_hosts=hosts)
+        label = recording_label(root) + (f" | day {round}" if round > 1 else "")
+        yield Sandbox(server=srv, sources=sources, llm=llm, root=root, allowed_hosts=hosts,
+                      mode_label=label)
     finally:
         srv.stop()
