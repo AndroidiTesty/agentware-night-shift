@@ -1,0 +1,204 @@
+"""HTTP fetch tool: GET only, allowlisted hosts only, robots.txt respected.
+
+Limits: 2 MB body, 20 s per request, 2 retries with backoff on 5xx and
+connection errors (not on timeouts). Redirects are followed by hand so every
+hop is checked against the allowlist; a redirect to another host is blocked.
+Standard library only, so there is no extra dependency to install.
+"""
+from __future__ import annotations
+
+import socket
+import time
+import urllib.error
+import urllib.request
+import urllib.robotparser
+from dataclasses import dataclass, field
+from typing import Callable
+from urllib.parse import urljoin, urlsplit
+
+from . import __version__
+
+MAX_BYTES = 2 * 1024 * 1024
+TIMEOUT_S = 20.0
+RETRIES = 2
+MAX_REDIRECTS = 5
+USER_AGENT = f"DeadlineDesk/{__version__} (+https://github.com/AndroidiTesty/agentware-night-shift)"
+
+Gate = Callable[[str], tuple[bool, str]]
+
+
+class FetchCancelled(Exception):
+    pass
+
+
+@dataclass
+class FetchResult:
+    url: str
+    outcome: str  # ok, blocked, timeout, error, gone, too_large, cancelled
+    status: int | None = None
+    final_url: str | None = None
+    body: bytes = b""
+    headers: dict[str, str] = field(default_factory=dict)
+    reason: str = ""
+    attempts: list[dict] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.outcome == "ok"
+
+
+def host_key(url: str) -> str:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    return f"{host}:{parts.port}" if parts.port else host
+
+
+def allowlist_gate(allowed_hosts: set[str]) -> Gate:
+    allowed = {h.lower() for h in allowed_hosts}
+
+    def gate(url: str) -> tuple[bool, str]:
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return False, f"scheme not allowed: {parts.scheme or 'none'}"
+        if host_key(url) not in allowed:
+            return False, f"domain not allowed: {host_key(url)}"
+        return True, "host on source list"
+    return gate
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # we follow redirects ourselves
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+class Fetcher:
+    def __init__(self, gate: Gate, *, timeout: float = TIMEOUT_S, max_bytes: int = MAX_BYTES,
+                 retries: int = RETRIES, backoff: float = 0.5,
+                 should_cancel: Callable[[], bool] = lambda: False,
+                 respect_robots: bool = True, sleep: Callable[[float], None] = time.sleep):
+        self.gate = gate
+        self.timeout = timeout
+        self.max_bytes = max_bytes
+        self.retries = retries
+        self.backoff = backoff
+        self.should_cancel = should_cancel
+        self.respect_robots = respect_robots
+        self.sleep = sleep
+        self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+
+    # -- public
+
+    def get(self, url: str) -> FetchResult:
+        try:
+            return self._get(url)
+        except FetchCancelled:
+            return FetchResult(url, "cancelled", reason="kill switch during fetch")
+
+    # -- internals
+
+    def _get(self, url: str) -> FetchResult:
+        ok, why = self.gate(url)
+        if not ok:
+            return FetchResult(url, "blocked", reason=why)
+        if self.respect_robots:
+            allowed, why = self._robots_allows(url)
+            if not allowed:
+                return FetchResult(url, "blocked", reason=why)
+        current = url
+        attempts: list[dict] = []
+        for _ in range(MAX_REDIRECTS + 1):
+            res = self._with_retries(current, attempts)
+            if res.outcome != "redirect":
+                res.url, res.final_url, res.attempts = url, current, attempts
+                return res
+            nxt = urljoin(current, res.headers.get("location", ""))
+            ok, why = self.gate(nxt)
+            if not ok:
+                return FetchResult(url, "blocked", status=res.status, final_url=nxt,
+                                   reason=f"redirect blocked: {why}", attempts=attempts)
+            current = nxt
+        return FetchResult(url, "error", reason="too many redirects", attempts=attempts)
+
+    def _with_retries(self, url: str, attempts: list[dict]) -> FetchResult:
+        res = FetchResult(url, "error")
+        for i in range(self.retries + 1):
+            if self.should_cancel():
+                raise FetchCancelled()
+            if i:
+                self.sleep(self.backoff * (2 ** (i - 1)))
+            res = self._once(url)
+            attempts.append({"url": url, "outcome": res.outcome, "status": res.status, "reason": res.reason})
+            retryable = res.outcome == "error" and (res.status is None or res.status >= 500)
+            if not retryable:
+                return res
+        return res
+
+    def _once(self, url: str) -> FetchResult:
+        req = urllib.request.Request(url, method="GET", headers={
+            "User-Agent": USER_AGENT, "Accept": "text/html,text/plain,application/json,*/*;q=0.5"})
+        start = time.monotonic()
+        try:
+            resp = _OPENER.open(req, timeout=self.timeout)
+        except urllib.error.HTTPError as e:
+            headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+            if e.code in (301, 302, 303, 307, 308):
+                return FetchResult(url, "redirect", status=e.code, headers=headers)
+            if e.code in (404, 410):
+                return FetchResult(url, "gone", status=e.code, reason=f"HTTP {e.code}")
+            return FetchResult(url, "error", status=e.code, reason=f"HTTP {e.code}")
+        except (socket.timeout, TimeoutError):
+            return FetchResult(url, "timeout", reason=f"no response in {self.timeout:g} s")
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, (socket.timeout, TimeoutError)):
+                return FetchResult(url, "timeout", reason=f"no response in {self.timeout:g} s")
+            return FetchResult(url, "error", reason=f"connection error: {e.reason}"[:200])
+        except (OSError, ValueError) as e:
+            return FetchResult(url, "error", reason=f"connection error: {e.__class__.__name__}")
+        with resp:
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            declared = headers.get("content-length")
+            if declared and declared.isdigit() and int(declared) > self.max_bytes:
+                return FetchResult(url, "too_large", status=resp.status, headers=headers,
+                                   reason=f"too large: {declared} bytes > {self.max_bytes}")
+            chunks: list[bytes] = []
+            size = 0
+            while True:
+                if self.should_cancel():
+                    raise FetchCancelled()
+                if time.monotonic() - start > self.timeout:
+                    return FetchResult(url, "timeout", status=resp.status,
+                                       reason=f"body not complete in {self.timeout:g} s")
+                try:
+                    chunk = resp.read(65536)
+                except (socket.timeout, TimeoutError):
+                    return FetchResult(url, "timeout", status=resp.status,
+                                       reason=f"no response in {self.timeout:g} s")
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > self.max_bytes:
+                    return FetchResult(url, "too_large", status=resp.status, headers=headers,
+                                       reason=f"too large: over {self.max_bytes} bytes")
+                chunks.append(chunk)
+            return FetchResult(url, "ok", status=resp.status, headers=headers, body=b"".join(chunks))
+
+    def _robots_allows(self, url: str) -> tuple[bool, str]:
+        parts = urlsplit(url)
+        base = f"{parts.scheme}://{parts.netloc}"
+        if base not in self._robots:
+            res = self._with_retries(base + "/robots.txt", [])
+            if res.outcome == "ok":
+                rp = urllib.robotparser.RobotFileParser()
+                rp.parse(res.body.decode("utf-8", "replace").splitlines())
+                self._robots[base] = rp
+            elif res.outcome == "gone" or (res.status is not None and 400 <= res.status < 500):
+                self._robots[base] = None  # no robots.txt: everything allowed
+            else:
+                return False, f"robots.txt unavailable ({res.reason or res.outcome}); not fetching"
+        rp = self._robots[base]
+        if rp is not None and not rp.can_fetch(USER_AGENT, url):
+            return False, "disallowed by robots.txt"
+        return True, "robots.txt allows"
