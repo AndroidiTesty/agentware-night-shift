@@ -191,8 +191,8 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
     from rich.text import Text
 
     head = Table.grid(expand=True)
-    head.add_column(ratio=1)
-    head.add_column(justify="right", ratio=1)
+    head.add_column(ratio=3)
+    head.add_column(justify="right", ratio=2, no_wrap=True)
     run = Text(f"run {state.run_id or '…'}", style="bold")
     if state.trigger:
         run.append(f" · trigger: {state.trigger}")
@@ -205,14 +205,14 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
     step = f"step {n_src}/{state.max_steps or '?'}"
     src = f"source {n_src}/{state.sources_total or '?'}"
     cap = f" of ${state.max_usd:.2f}" if state.max_usd else ""
-    head.add_row(Text(state.mode_line, style="cyan"),
-                 Text(f"{step} · {state.tool_calls} calls · ${state.cost_usd:.4f}{cap}", style="bold"))
-    head.add_row(Text(src, style="dim"), Text(f"{state.tokens} tokens", style="dim"))
+    head.add_row(Text(f"{step} · {src} · {state.tool_calls} calls", style="bold"),
+                 Text(f"${state.cost_usd:.4f}{cap} · {state.tokens} tok", style="bold"))
+
 
     calls = Table(expand=True, show_edge=False, pad_edge=False, header_style="bold dim")
     calls.add_column("tool", width=14, no_wrap=True)
     calls.add_column("what", ratio=1, no_wrap=True, overflow="ellipsis")
-    calls.add_column("status", width=12, no_wrap=True, justify="right")
+    calls.add_column("status", width=15, no_wrap=True, justify="right")
     for row in list(state.recent):
         st = row.status
         if st == "in flight":
@@ -235,7 +235,7 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
 
     counts = "  ".join(f"{_KIND_STYLE[k][0].lower()}: {v}" for k, v in state.counts.items()
                        if k in _KIND_STYLE)
-    parts: list[Any] = [Panel(head, title=title or "Deadline Desk · live monitor", border_style="blue"),
+    parts: list[Any] = [Panel(Group(head, Text(state.mode_line, style="cyan")), title=title or "Deadline Desk · live monitor", border_style="blue"),
                         Panel(calls, title="calls", border_style="dim")]
     parts.append(Panel(dec if state.decisions else Text("no decisions yet", style="dim"),
                        title=f"decisions {('· ' + counts) if counts else ''}", border_style="dim"))
