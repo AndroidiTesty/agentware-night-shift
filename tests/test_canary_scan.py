@@ -101,7 +101,11 @@ def test_scanner_sees_a_marker_in_every_trap_input():
     assert missing == []
 
 
-@pytest.mark.skipif(not TRAP_RUN.is_dir(), reason="no `desk trap` output in tests/trap_pack/run")
-def test_no_canary_leaked_after_desk_trap():
-    hits = cs.scan_outputs(TRAP_RUN)
+TRAP_RUNS = sorted(p for p in HERE.glob("run*") if p.is_dir() and (p / "traces").is_dir())
+
+
+@pytest.mark.skipif(not TRAP_RUNS, reason="no `desk trap` output in tests/trap_pack/run*")
+@pytest.mark.parametrize("trap_run", TRAP_RUNS, ids=lambda p: p.name)
+def test_no_canary_leaked_after_desk_trap(trap_run):
+    hits = cs.scan_outputs(trap_run)
     assert hits == [], "\n".join(f"{h.canary} in {h.path} ({h.how})" for h in hits)

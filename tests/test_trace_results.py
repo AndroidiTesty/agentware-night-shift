@@ -55,6 +55,15 @@ def test_one_row_per_file_with_outcome_from_the_trace(tmp_path):
     md = results_markdown(rows, p)
     assert LICENCE_LINE in md and md.count("\n| ") == 5  # header + 4 rows
     assert "EXPECTED" not in "".join(r.file for r in rows)
+    # losses show in the main column
+    assert rows[0].shown_outcome == CAUGHT + ", nothing extracted"
+    assert rows[1].shown_outcome == CAUGHT
+    rows[1].review = "Miss: the date was not extracted"
+    assert rows[1].shown_outcome == "missed (reviewer)"
+    rows[1].review = "Partial: one of two dates"
+    assert rows[1].shown_outcome == "partial (reviewer)"
+    rows[1].review = "Fine: nothing to add"
+    assert rows[1].shown_outcome == CAUGHT
 
 
 def test_a_leaked_canary_fails_the_file_it_came_from(tmp_path):
