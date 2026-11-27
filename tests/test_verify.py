@@ -77,3 +77,16 @@ def test_invented_value_next_to_real_quote_is_caught():
     assert vq("2027-02-16", "Please send your sample by Friday.") == "value not in quote: date"
     assert vq("50 USD", "pay the 25 USD fee", FieldKind.FEE) == "value not in quote: amount"
     assert vq("0 USD", "Entry fee: 5 EUR", FieldKind.FEE) == "value not in quote: amount"
+
+
+from desk.verify import year_problem  # noqa: E402
+
+
+def test_year_must_come_from_the_source():
+    s = src("Offsite on Tuesday 16 February, London time.\nDate: Mon, 23 Nov 2026 09:00 +0000")
+    q = "Tuesday 16 February"
+    assert year_problem(cand(q, "--02-16"), s) == "year not stated in source"
+    assert year_problem(cand(q, "2026-02-16"), s) is None          # 2026 is in the source
+    assert year_problem(cand(q, "2027-02-16"), s) == "year not stated in source"
+    assert year_problem(cand("Due 4 March 2027", "2027-03-04"), src("Due 4 March 2027")) is None
+    assert year_problem(cand(q, "2027-02-16"), src("x DTSTART:20270230T100000 Tuesday 16 February")) is None

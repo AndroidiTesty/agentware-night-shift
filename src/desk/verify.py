@@ -162,3 +162,29 @@ def value_in_quote(candidate: Candidate) -> str | None:
         qnums = {float(n.replace(",", ".")) for n in _AMOUNT.findall(q)}
         return None if all(float(n) in qnums for n in nums) else "value not in quote: amount"
     return None
+
+
+_NO_YEAR = re.compile(r"^--(\d\d)-(\d\d)")
+
+
+def year_problem(candidate: Candidate, source: Source) -> str | None:
+    """A deadline without a year is not a deadline we can date.
+
+    ``--MM-DD`` (the model found no year anywhere) is unverified. A full date
+    whose quote has no year is accepted only when that year is written
+    somewhere in the same source, so the year cannot come from the model's
+    own guess or from today's date.
+    """
+    if candidate.field is not FieldKind.DEADLINE or candidate.value is None:
+        return None
+    if _NO_YEAR.match(candidate.value.strip()):
+        return "year not stated in source"
+    when, err = parse_deadline(candidate.value)
+    if err or when is None:
+        return None
+    if _YEAR.search(normalize(candidate.quote)):
+        return None
+    if str(when.year) not in normalize(source.text) and \
+            not re.search(rf"(?<!\d){when.year}\d{{4}}", source.text):
+        return "year not stated in source"
+    return None

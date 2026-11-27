@@ -24,7 +24,7 @@ from .contracts import (
 from .extract import extract
 from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
-from .verify import check_value, value_in_quote, verify_quote
+from .verify import check_value, value_in_quote, verify_quote, year_problem
 from . import outputs
 
 from .kill import stop_reason
@@ -277,7 +277,7 @@ class Runner:
     def _draft(self, c: Candidate, src: Source) -> RecordVersion:
         check = verify_quote(c, src)
         self.emit(te.quote_checked(self.run_id, src.id, c.label, c.quote, check))
-        problem = check_value(c) or value_in_quote(c)
+        problem = year_problem(c, src) or check_value(c) or value_in_quote(c)
         if not check.verified:
             status, reason = RecordStatus.UNVERIFIED, check.reason
         elif problem:
@@ -359,8 +359,13 @@ class Runner:
         latest = [r.latest for r in self.library.records()]
         deadlines = [v for v in latest if v.field.value == "deadline" and v.value
                      and v.status is RecordStatus.VERIFIED]
+        # Listings often drop the year; such a record is unverified but still
+        # worth holding against the organiser's page.
+        aggs = deadlines + [v for v in latest if v.field.value == "deadline" and v.value
+                            and v.status is RecordStatus.UNVERIFIED
+                            and v.reason == "year not stated in source"]
         out = []
-        for agg in deadlines:
+        for agg in aggs:
             if roles.get(agg.source_id.split("/")[0]) != "aggregator":
                 continue
             for prim in deadlines:
@@ -371,7 +376,8 @@ class Runner:
                 draft = replace(agg, status=RecordStatus.DISPUTED, version=0, prev_version=None,
                                 run_id=self.run_id, created_at=utc_now(),
                                 reason=f"aggregator vs source: {prim.source_id} says {prim.value}",
-                                alternatives=(Alternative(agg.value, agg.quote, None, True),
+                                alternatives=(Alternative(agg.value, agg.quote, None,
+                                                          agg.status is RecordStatus.VERIFIED),
                                               Alternative(prim.value, prim.quote, None, True)))
                 self.emit(te.decided(self.run_id, "disputed",
                                      f"{agg.record_id} · aggregator says {agg.value}, source "
