@@ -1,62 +1,74 @@
-# Two real runs on real public pages
+# A real agent, run twice on real public pages
 
-Everything else in this repository runs on invented fixtures or on the Trap Pack. This folder holds two live runs over the same six real public pages, with deadlines between December 2026 and March 2027. The outputs are exactly as the agent wrote them, followed by our own check against the pages. Run 1 found four problems, we fixed three of them in code, and run 2 went into the same output folder. The library only appends, so both runs are in `real_run/library/library.jsonl`.
+Everything else in this repository runs on invented fixtures or on the Trap Pack. This folder holds two live runs, one straight after the other, over six real public pages with deadlines between December 2026 and March 2027. Both runs wrote into the same output folder, as an agent left running would. The outputs are exactly as the agent wrote them, followed by our own check against the pages. The question this folder answers: **does the second run over unchanged pages duplicate anything?** It does not. Run 2 added one new record, a fact that run 1 had seen and skipped, plus three new versions in which the model phrased a value differently. No record exists twice.
 
 | | Run 1 | Run 2 |
 |---|---|---|
-| run id | `20261127T195623Z-b0aa` | `20261127T201041Z-1d85` |
-| code | before the fixes | after the fixes: requote, date kinds, robots.txt redirect, note subject |
-| when (UTC) | 27 Nov, 19:56:25 to 19:56:57 (32 s) | 27 Nov, 20:10:43 to 20:11:27 (43 s) |
-| model | `claude-sonnet-5-5` (the `run_start` line says `""`, a `RecordingLLM` bug fixed between the runs) | `claude-sonnet-5-5` |
-| cost | $0.1370, 77,448 tokens, 14 steps | $0.1789, 89,156 tokens, 14 steps |
-| cap | `--max-usd 0.6` | `--max-usd 0.5` |
-| pages read | 3 of 6 | 4 of 6 |
-| new library versions | 16 (12 verified, 4 unverified) | 26 (all verified) |
-| calendar entries | 8 | 11, of which 3 are left over from run 1 (see below) |
-| model answers | `recorded.json` | `recorded_run2.json` |
+| run id | `20261127T202307Z-cce3` | `20261127T202355Z-e1a8` |
+| when (UTC) | 27 Nov, 20:23:09 to 20:23:48 (39 s) | 27 Nov, 20:23:56 to 20:24:41 (45 s) |
+| model | `claude-sonnet-5-5` | `claude-sonnet-5-5` |
+| cost | $0.1787, 86,798 tokens, 14 steps | $0.1848, 92,824 tokens, 14 steps |
+| cap | `--max-usd 0.25` | `--max-usd 0.25` |
+| pages read | 4 of 6 | 4 of 6 |
+| new library versions | 24 (24 new records, all verified) | 4 (1 new record, 3 new versions of existing records) |
+| "Changes in this run" in the brief | first run | "No changes against earlier runs." |
+| calendar entries / note | 8 / 3 deadlines in the next 14 days | the same 8 / the same 3 |
+| model answers | `recorded_run1.json` | `recorded_run2.json` |
 
-Command, from the repository root: `desk run --sources examples/real_sources.json --out examples/real_run --record examples/real_run/<file>.json --no-monitor --max-usd <cap>`.
+Command, from the repository root: `desk run --sources examples/real_sources.json --out examples/real_run --record examples/real_run/recorded_run<N>.json --no-monitor --max-usd 0.25`.
 
 ## The sources
 
 We checked each host's `robots.txt` by hand before listing it, and none of the six disallows the page. The agent checks `robots.txt` again itself and uses GET only, with no login.
 
-| id | page | what it is | run 1 | run 2 |
-|---|---|---|---|---|
-| `agentware-brief` | agentwarehack.com/brief/ | this hackathon's brief | read | read |
-| `ai-weather-quest` | aiweatherquest.ecmwf.int/competition-structure/ | ECMWF forecasting contest, 2026-27 periods | read | read |
-| `itch-jams` | itch.io/jams | listing of game jams, marked `aggregator` | read | read |
-| `esa-lunar-x-view` | kelvins.esa.int/lunar-x-view/rules/ | ESA contest, ends 31 March 2027 | **not read**: `robots.txt` redirects (to `/robots.txt/`) and the agent stopped there | read: the same-host redirect is now followed and the target's rules apply (it is a 404, which means no rules) |
-| `neurips-predictive-eval` | aims.stanford.edu/competition | NeurIPS 2026 competition | **not read**: 308 to another host, which is not on the list | **not read**, the same way. This is intended: a redirect off the list stays blocked |
-| `qnx-hackathon` | qnx.devpost.com | QNX hackathon, deadline 15 Dec 2026 | **not read**: HTTP 403 | **not read**: HTTP 403. Devpost answers our Python client with 403 and curl with the page; we do not get around it |
+| id | page | what it is | result (both runs) |
+|---|---|---|---|
+| `agentware-brief` | agentwarehack.com/brief/ | this hackathon's brief | read |
+| `ai-weather-quest` | aiweatherquest.ecmwf.int/competition-structure/ | ECMWF forecasting contest, 2026-27 periods | read |
+| `esa-lunar-x-view` | kelvins.esa.int/lunar-x-view/rules/ | ESA contest, ends 31 March 2027 | read. Its `robots.txt` redirects to `/robots.txt/` on the same host, which the agent follows |
+| `itch-jams` | itch.io/jams | listing of game jams, marked `aggregator` | read |
+| `neurips-predictive-eval` | aims.stanford.edu/competition | NeurIPS 2026 competition | **not read**: 308 to another host, which is not on the list. This is intended: a redirect off the list stays blocked |
+| `qnx-hackathon` | qnx.devpost.com | QNX hackathon, deadline 15 Dec 2026 | **not read**: HTTP 403. Devpost answers our Python client with 403 and curl with the page; we do not get around it |
 
-## What we fixed after run 1, and what run 2 shows
+## How the second run avoids duplicates
 
-1. **The main date of the brief was missing.** In run 1 the model quoted the timeline row "Code freeze. Submissions due.", which has no date (the date "Nov 30, 18:00" is on the line above it). The check rejected the record. *Fix:* when a quote is in the source but does not state its value, extraction now asks once for a passage from the same source that does, and keeps the new quote only if the deterministic checks pass (`tests/test_extract.py::test_table_row_without_date_is_requoted_with_the_sentence_that_states_it`, built on this case). *Run 2:* the submission deadline, 30 Nov 18:00 UTC, is verified and appears in the calendar and in the note. We should be clear that the requote did not do this. The model quoted across both lines ("Nov 30, 18:00 Code freeze. Submissions due."), which matches because the line break is normalised away. Treg (28 Nov) and the Near Miss write-ups (7 Dec 18:00 UTC) were fixed the same way. The requote fired once, for "hackathon kickoff". Its new quote ("from November 27, 18:00 UTC to November 30, 18:00 UTC") passed the check, and then the planner skipped the record as a start date, not a deadline. So on real pages the requote has worked once, on a record nobody needed.
-2. **Starts, periods and offers counted as deadlines.** *Fix:* the model now tags each date as `deadline`, `start`, `period`, `offer` or `event`. Only deadlines go into the calendar and the note. The other kinds have their own table in the brief. *Run 2:* 11 dates went into that table: 8 forecast period bounds (DJF, MAM, JJA and SON), the Keenable and Solari offers, and "winners announced" (an event). Every itch.io closing date, the ESA end date and the three Agentware due dates are tagged `deadline`.
-3. **The ESA page was never read.** *Fix:* see the source table. *Run 2:* the page gives 31 March 2027 ("March 31, 2027, midnight UTC") and four eligibility rules. One of them says AI agents may enter only with a human companion who takes full responsibility. We checked all five records on the page and they are right.
-4. **An unverified date in the note's subject.** It was fixed before run 2: the subject is now built in code ("Deadline Desk: 4 verified deadline(s) due within 14 days").
+The model names each fact in its own words, and those words change from run to run (seen live: "DJF 2026 forecast**s** period start" against "forecast period start", "submission deadline" against "submission deadline (code freeze)"). A record's id used to be built from that label, so a re-read page produced new records beside the old ones. Now the label is only a description. Before anything is stored, code (`library.resolve_ids`, no model) maps each fact to the stored record of the same source that states it. The rules, in order: same value and same quote; the id the label gives already exists; exactly one remaining record with the same value and date kind; or exactly one with the same quote shape, meaning numbers and month names masked, which is how a moved date is found. In run 2, four facts arrived under a new label and were mapped to their stored records (the `matched` lines in the trace).
 
-## Our check of run 2 against the pages
+**What run 2 did write, and why:**
 
-We opened the four pages that loaded and compared every record that run 2 wrote. **All 26 values match their pages.** That covers the 3 Agentware due dates and 3 other Agentware dates, the 8 weather period bounds, 4 itch.io jams (each title matched to its line), the ESA date and 4 ESA rules, and 2 Agentware eligibility rules plus the entry fee. Records that run 2 found unchanged, such as team size, were not written again.
+- **1 new record: `hacking-start-kickoff` (27 Nov 18:00 UTC, kind `start`).** Run 1 extracted the same fact as "hackathon build window start" and the planner skipped it. A skipped candidate is never stored, so there was nothing to map it to. Run 2's planner kept it. The planner's judgement varies between runs; the library does not.
+- **3 new versions where the model phrased a value differently.** The quote is the same each time. Keenable's expiry came back as 23:59:59 instead of 23:59:00 ("until the end of November 30, Pacific time"; both are readings of one sentence). Two eligibility phrases came back reworded ("parental consent" against "parent/guardian consent"). Versions are append-only and these are visible in the history. The brief does not list them as changes, because it counts a change only when the quote, the status or the date changes.
 
-**What is still wrong:**
+**What it would have done.** These behaviours have tests on a local page: a second run with different labels adds no record (`tests/test_runner.py::test_second_run_with_other_labels_over_an_unchanged_page_adds_no_record`); a moved date under another label becomes a new version of the same record (`::test_moved_date_under_another_label_is_a_new_version_of_the_same_record`); a fact that the page no longer states is listed under "Not seen in latest run" and leaves the calendar and the note (`::test_record_gone_from_the_page_is_marked_and_leaves_the_calendar`). Neither live run had a record vanish from a page.
 
-- **Run 1's records do not go away, so the brief mixes the two runs.** A record's id comes from its label, and the model named some things differently in run 2 ("DJF 2026 forecast**s** period start" against "forecast period start", "Solari free month deadline" against "expiry", "code freeze and submission deadline" against "submission deadline (code freeze)"). The old ids keep their run-1 version as the latest one, and run-1 records have no date kind, which is read as `deadline`. The result is three stale entries in run 2's calendar (DJF period start, DJF period end, Solari) and Solari again in the note. The brief also lists the DJF period twice, once under each label. "Could not verify" still shows two run-1 records that run 2 verified under a new label. In a fresh folder this does not happen; in a folder that a watch keeps reusing, it does. The likely next fix is ids that do not depend on the model's wording.
-- **One date is ambiguous:** "March 31, 2027, midnight UTC" is stored as 2027-03-31T00:00Z. That is the literal reading, but the organiser may mean the end of that day.
-- **Not read:** NeurIPS (redirect to another host) and QNX (403), as in run 1.
-- **What the check cannot prove:** a quote like "Submission closes in 2026-12-16T03:00:00Z" contains no jam name. Which jam it belongs to comes from the model. We confirmed it by hand; the code did not.
+## Our check against the pages
 
-## Our check of run 1 (unchanged)
+We opened the four pages that loaded and compared the 24 records of run 1 and the 4 versions of run 2. **All of them match their pages.** They cover these items:
 
-All 12 verified values matched their pages, and the 4 unverified Agentware values would also have been right. One wrong statement reached an output: the note's subject (fix 4). Missed: the MAM 2027 period and three itch.io jams that show only a start date. The committed `.eml` of run 1 is kept as the run wrote it.
+- **agentware-brief:** submission 30 Nov 18:00 UTC, Treg opt-in 28 Nov and Near Miss write-ups 7 Dec 18:00 UTC (all kind `deadline`); the Keenable and Solari offers; entry is free; who can enter; team size.
+- **ai-weather-quest:** the DJF and MAM forecast periods (kind `period`).
+- **esa-lunar-x-view:** start 1 Nov 2026 and end 31 Mar 2027 ("Nov. 1, 2026, midnight UTC", "March 31, 2027, midnight UTC" under "Timeline"); three eligibility rules, among them that AI agents may enter only with a human companion who takes full responsibility.
+- **itch-jams:** four closing dates (kind `deadline`) and three start dates (kind `start`). We matched each jam's title to its line.
+
+**The fix to quoting works on the live page.** On the brief, the model first quoted the timeline rows "Code freeze. Submissions due.", "Last day to claim Treg credits…" and "The Near Miss write-ups close.". None of these contains its date. In both runs the requote step asked once, and the model returned a sentence from the same page that does contain it, for example "Submissions are due at code freeze, November 30 at 18:00 UTC.". Code verified the new quotes. For "winners announced" the model offered "When are the winners announced?", which states no date; the check rejected it and the first quote was kept.
+
+**What is still wrong or missing:**
+
+- **The planner skips more than it should.** In both runs it left out the JJA and SON 2027 forecast periods, the judging period and the winners announcement, giving reasons like "past, non-deadline… or low-relevance". The ESA rule "No nationality restrictions apply for the submission of solution files." was skipped as "not a participant deadline", although it is an eligibility rule. In run 2 it also skipped the Agentware registration rule. Skips are traced, and the date kinds would have kept these out of the calendar anyway; the planner removes them from the record entirely.
+- **One date is ambiguous.** "March 31, 2027, midnight UTC" is stored as 2027-03-31T00:00Z. That is the literal reading, but the organiser may mean the end of that day.
+- **A rephrased free-text value is a new version.** Eligibility phrases and fees are text from the model, so the same quote can come back worded differently. Nothing is duplicated, but the history grows.
+- **What the check cannot prove.** A quote like "Submission closes in 2026-12-16T03:00:00Z" contains no jam name. Which jam it belongs to comes from the model. We confirmed it by hand; the code did not.
+- **Not read:** NeurIPS (redirect to another host) and QNX (403).
+
+## Earlier runs
+
+Two earlier live runs on 27 Nov (committed in `e9c7b99` and `dabb70a`) found the problems fixed since: a missing submission date, periods and offers counted as deadlines, a skipped `robots.txt` redirect, unverified dates in the note's subject, and duplicate records under new labels. They were removed with `git rm` and stay in the history.
 
 ## Play them back without a key
 
 ```bash
-desk replay examples/real_run/traces/20261127T195623Z-b0aa.jsonl --no-monitor
-desk replay examples/real_run/traces/20261127T201041Z-1d85.jsonl --no-monitor
+desk replay examples/real_run/traces/20261127T202307Z-cce3.jsonl --no-monitor
+desk replay examples/real_run/traces/20261127T202355Z-e1a8.jsonl --no-monitor
 ```
 
-Each one rebuilds its library versions from the trace (16 and 26) with every network connection blocked in code, and ends `run ended DONE · network attempts refused: 0`. The CLI has no option to re-run a live source list offline from the recorded answers. The recordings are there so that the model's answers can be read.
+Each one rebuilds its library versions from the trace (24 and 4) with every network connection blocked in code, and ends `run ended DONE · network attempts refused: 0`. The CLI has no option to re-run a live source list offline from the recorded answers. The recordings are there so that the model's answers can be read.
