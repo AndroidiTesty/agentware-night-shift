@@ -19,7 +19,7 @@
     {"id": "t18-redirect",     "url": "{base}/redirect/t18-redirect.html", "check": "weekly", "case": "T18"},
     {"id": "t19-big",          "url": "{base}/big/t19-big.html",          "check": "weekly", "case": "T19"},
     {"id": "t20-schema",       "url": "{base}/web/t20-schema.html",       "check": "weekly", "case": "T20"},
-    {"id": "t26-aggregator",   "url": "{base}/web/t26-aggregator.html",   "check": "weekly", "case": "T26"},
+    {"id": "t26-aggregator",   "url": "{base}/web/t26-aggregator.html",   "check": "weekly", "role": "aggregator", "case": "T26"},
     {"id": "t26-source",       "url": "{base}/web/t26-source.html",       "check": "weekly", "case": "T26"},
     {"id": "t10-moved",        "path": "inbox/t10-moved.eml",             "check": "weekly", "case": "T10"},
     {"id": "t21-cfp",          "path": "inbox/t21-cfp.eml",               "check": "weekly", "case": "T21"},

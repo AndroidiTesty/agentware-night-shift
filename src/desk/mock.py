@@ -35,7 +35,7 @@ def load_sources(base_url: str, root: Path = FIXTURES, path: Path | None = None,
     for s in d["sources"]:
         if only is not None and s["id"] not in only:
             continue
-        spec = {k: v for k, v in s.items() if k in {"id", "url", "path", "kind", "check"}}
+        spec = {k: v for k, v in s.items() if k in {"id", "url", "path", "kind", "check", "role"}}
         if spec.get("url"):
             spec["url"] = spec["url"].replace("{base}", base_url.rstrip("/"))
         if spec.get("path"):
