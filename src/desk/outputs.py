@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from .contracts import FieldKind, RecordStatus, RecordVersion
+from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
+from .library import is_change_note, split_alternatives
 from .verify import parse_deadline
 
 
@@ -16,6 +17,22 @@ def _when(v: RecordVersion) -> datetime | date | None:
     if v.field is not FieldKind.DEADLINE or not v.value:
         return None
     return parse_deadline(v.value)[0]
+
+
+def _options(v: RecordVersion) -> list[Alternative]:
+    """Candidates with a value: only these form a dispute or a question."""
+    return split_alternatives(v)[0]
+
+
+def _notes(v: RecordVersion) -> list[Alternative]:
+    """Candidates without a value, kept beside the record as notes."""
+    return split_alternatives(v)[1]
+
+
+def _note_line(v: RecordVersion, a: Alternative) -> str:
+    kind = "change note" if is_change_note(a.quote) else "note"
+    who = f"{a.speaker}: " if a.speaker else ""
+    return f"- {v.record_id}: {kind}, {who}\"{_q(a.quote, 160)}\" (no date stated)"
 
 
 def _sort_key(v: RecordVersion):
@@ -56,6 +73,10 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    noted = [(v, a) for v in sorted(latest, key=_sort_key) for a in _notes(v)]
+    if noted:
+        out += ["", "Notes beside these records (said without a value, so they start no dispute):", ""]
+        out += [_note_line(v, a) for v, a in noted]
     out += ["", "## Changes in this run", ""]
     # A change is a different quote or a different status. The same words from the
     # source with the model's value phrased again are not news for the owner.
@@ -83,7 +104,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     disputed = [v for v in latest if v.status is RecordStatus.DISPUTED]
     out += ["", "## Disputed (question written, run did not wait)", ""]
     for v in disputed:
-        alts = "; ".join(f"{a.value} (\"{_q(a.quote, 80)}\")" for a in v.alternatives)
+        alts = "; ".join(f"{a.value} (\"{_q(a.quote, 80)}\")" for a in _options(v))
         out.append(f"- {v.record_id}: {alts}")
     if not disputed:
         out.append("None.")
@@ -156,7 +177,7 @@ def questions_markdown(run_id: str, latest: list[RecordVersion],
     for i, v in enumerate(disputed, 1):
         out.append(f"## Q{i}. Which {v.label} is right? ({v.source_id})")
         out.append("")
-        for a in v.alternatives:
+        for a in _options(v):
             who = f"{a.speaker}: " if a.speaker else ""
             ok = "quote found" if a.verified else "quote not found"
             out.append(f"- {a.value}: {who}\"{_q(a.quote, 200)}\" ({ok})")
@@ -199,10 +220,11 @@ def disputed_within(latest: list[RecordVersion], today: date, days: int = 14) ->
     for v in latest:
         if v.status is not RecordStatus.DISPUTED or v.field is not FieldKind.DEADLINE:
             continue
-        dates = [d for d in (_alt_date(a.value) for a in v.alternatives) if d is not None]
+        dates = [d for d in (_alt_date(a.value) for a in _options(v)) if d is not None]
         if any(0 <= (d - today).days <= days for d in dates):
             out.append(v)
-    return sorted(out, key=lambda v: min(_alt_date(a.value) or date.max for a in v.alternatives))
+    return sorted(out, key=lambda v: min((_alt_date(a.value) or date.max for a in _options(v)),
+                                         default=date.max))
 
 
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
@@ -222,9 +244,9 @@ def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
                   "The sources disagree; Desk did not pick one. Plan for the earliest date until you know:", ""]
         for v in disputed:
             lines.append(f"- DISPUTED: {v.label}  ({v.source_id})")
-            for a in v.alternatives:
+            for a in _options(v):
                 who = f"{a.speaker}: " if a.speaker else ""
-                lines.append(f"    {a.value or 'no date'}  {who}\"{_q(a.quote, 100)}\"")
+                lines.append(f"    {a.value}  {who}\"{_q(a.quote, 100)}\"")
             q = questions.get(v.record_id) or f"Which {v.label} is the right one?"
             lines.append(f"    Question: {_q(q, 300)}")
         lines.append("")
