@@ -1,0 +1,8 @@
+{"owner": "owner@example.org",
+ "sources": [
+  {"id": "agentware-brief", "url": "https://agentwarehack.com/brief/", "check": "daily"},
+  {"id": "ai-weather-quest", "url": "https://aiweatherquest.ecmwf.int/competition-structure/", "check": "weekly"},
+  {"id": "esa-lunar-x-view", "url": "https://kelvins.esa.int/lunar-x-view/rules/", "check": "weekly"},
+  {"id": "neurips-predictive-eval", "url": "https://aims.stanford.edu/competition", "check": "weekly"},
+  {"id": "itch-jams", "url": "https://itch.io/jams", "check": "weekly", "role": "aggregator"},
+  {"id": "qnx-hackathon", "url": "https://qnx.devpost.com/", "check": "weekly"}]}

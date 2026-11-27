@@ -10,3 +10,5 @@ __pycache__/
 dist/
 build/
 desk_out/
+!examples/real_run/library/
+!examples/real_run/questions/
