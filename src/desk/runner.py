@@ -95,6 +95,7 @@ class Runner:
     run_id: str = field(default_factory=new_run_id)
     mode: str = "live"
     fetcher: Fetcher | None = None
+    trigger: str = "manual"  # "manual" (a person ran it) or "schedule" (desk watch, cron, Task Scheduler)
 
     def __post_init__(self) -> None:
         self.out_dir = Path(self.out_dir)
@@ -165,7 +166,7 @@ class Runner:
     def run(self) -> RunResult:
         started = utc_now()
         items = self._expand()
-        self.emit(te.run_start(self.run_id, mode=self.mode, model=getattr(self.llm, "model", ""),
+        self.emit(te.run_start(self.run_id, trigger=self.trigger, mode=self.mode, model=getattr(self.llm, "model", ""),
                                max_steps=getattr(self.limits, "max_steps", 0),
                                max_usd=getattr(self.limits, "max_usd", 0.0), sources=len(items)))
         status, reason = RunStatus.DONE, f"{len(items)} source(s) processed"

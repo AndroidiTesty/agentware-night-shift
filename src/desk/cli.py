@@ -19,6 +19,8 @@ DEFAULT_OUT = "desk_out"
 DEFAULT_OWNER = "owner@deadline-desk.invalid"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MOCK_PLANNER = REPO_ROOT / "recordings" / "mock_planner.json"
+TRAP_INPUTS = REPO_ROOT / "tests" / "trap_pack" / "inputs"
+TRAP_RECORDING = REPO_ROOT / "recordings" / "trap_pack_live.json"
 
 
 def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
@@ -59,7 +61,8 @@ def _run(args: argparse.Namespace) -> int:
     run_id = new_run_id()
     kill = FileKillSwitch.for_sandbox(out)
     if kill.is_set():
-        print(f"desk: {kill.stop_file} exists; remove it to allow a new run", file=sys.stderr)
+        print(f"desk: stopped ({kill.stop_file} exists). To run again: desk resume --out {args.out}",
+              file=sys.stderr)
         return 3
     notes: list[str] = []
     planner_llm = None
@@ -71,6 +74,17 @@ def _run(args: argparse.Namespace) -> int:
                     print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
                     return 2
                 specs, owner = [SourceSpec(id="trap", path=str(trap_dir))], None
+                if not args.live and not args.answers:
+                    if trap_dir == TRAP_INPUTS.resolve() and TRAP_RECORDING.exists():
+                        args.answers = str(TRAP_RECORDING)
+                        notes.append("no --live or --answers: replaying the recorded live run "
+                                     f"({TRAP_RECORDING.relative_to(REPO_ROOT).as_posix()})")
+                    else:
+                        print("desk: desk trap needs a model. Use --live (ANTHROPIC_API_KEY set) or "
+                              "--answers FILE with recorded answers, e.g. "
+                              "--answers recordings/trap_pack_live.json for tests/trap_pack/inputs.",
+                              file=sys.stderr)
+                        return 2
                 if args.live:
                     llm, mode = _live_client(), "live"
                     planner_llm = _live_client("DESK_PLANNER_MODEL")
@@ -80,8 +94,7 @@ def _run(args: argparse.Namespace) -> int:
                     if use_planner and not (args.answers and _has_plan(args.answers)):
                         use_planner = False
                         notes.append("no recorded planner answers: fixed order")
-                    notes.append("model: recorded responses" + ("" if args.answers else
-                                 " (none given: every source answers with no candidates)"))
+                    notes.append("model: recorded responses")
             elif args.mock:
                 from .mock import MODE_LABEL, sandbox
                 only = set(args.only.split(",")) if args.only else None
@@ -126,7 +139,8 @@ def _run(args: argparse.Namespace) -> int:
         limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
         trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl")))
         common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
-                      limits=limits, out_dir=out, run_id=run_id, mode=mode)
+                      limits=limits, out_dir=out, run_id=run_id, mode=mode,
+                      trigger=getattr(args, "trigger", "manual"))
         runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
         runner.fetcher = Fetcher(runner._gate, should_cancel=kill.is_set,
                                  timeout=args.fetch_timeout, backoff=0.2 if mode == "mock" else 0.5)
@@ -153,6 +167,8 @@ def _run(args: argparse.Namespace) -> int:
         print(f"desk: {name} {path}")
     if args.record:
         print(f"desk: recorded model answers {args.record}")
+    if result.status is RunStatus.STOPPED and kill.is_set():
+        print(f"desk: the kill switch stays set. To run again: desk resume --out {args.out}")
     return {RunStatus.DONE: 0, RunStatus.STOPPED: 3, RunStatus.ERROR: 1}[result.status]
 
 
@@ -190,29 +206,93 @@ def _stop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _resume(args: argparse.Namespace) -> int:
+    """Human command: clear the kill switch and record that a person did it."""
+    from .contracts import EventType, TraceEvent, utc_now
+    from .kill import STOP_FILE
+    from .trace import JsonlTraceSink
+    out = Path(args.out).resolve()
+    stop = out / STOP_FILE
+    if not stop.exists():
+        print(f"desk: no kill switch set in {out}; nothing to resume")
+        return 0
+    reason = stop.read_text(encoding="utf-8", errors="replace").strip()[:200]
+    stamp = utc_now().replace(":", "").replace("-", "").replace(".", "")[:15]
+    with JsonlTraceSink(out / "traces" / f"resume-{stamp}.jsonl") as sink:
+        sink.emit(TraceEvent(f"resume-{stamp}", EventType.DECIDED,
+                             "human cleared the kill switch (desk resume)",
+                             data={"kind": "human_input", "action": "resume", "stop_file": str(stop),
+                                   "was": reason}))
+        stop.unlink()
+    print(f"desk: kill switch cleared ({reason or 'STOP'}); the next run may start")
+    return 0
+
+
+_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def parse_interval(text: str) -> float:
+    t = text.strip().lower()
+    if t[-1:] in _UNITS:
+        return float(t[:-1]) * _UNITS[t[-1]]
+    return float(t)
+
+
+def _watch(args: argparse.Namespace) -> int:
+    """Run on a schedule until the kill switch is set: every run gets its own
+    run id, trace, caps and kill-switch checks; trigger in the trace is "schedule"."""
+    from .kill import FileKillSwitch
+    every = parse_interval(args.every)
+    if every < 1:
+        print("desk: --every must be at least 1 s", file=sys.stderr)
+        return 2
+    args.trigger = "schedule"
+    kill = FileKillSwitch.for_sandbox(Path(args.out).resolve())
+    try:
+        return _watch_loop(args, kill, every)
+    except KeyboardInterrupt:
+        print("desk: watch interrupted (Ctrl+C)")
+        return 3
+
+
+def _watch_loop(args: argparse.Namespace, kill, every: float) -> int:
+    n, code = 0, 0
+    while True:
+        n += 1
+        print(f"desk: watch | run {n} | every {args.every}")
+        code = _run(args)
+        if code == 3 or kill.is_set():
+            print(f"desk: watch stopped by the kill switch. To start again: desk resume --out {args.out}")
+            return 3
+        if args.runs and n >= args.runs:
+            return code
+        if kill.wait(every):  # sleeps, but wakes at once on STOP or the S key
+            print(f"desk: watch stopped by the kill switch. To start again: desk resume --out {args.out}")
+            return 3
+
+
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--owner", help="owner's address, the only notify recipient")
     p.add_argument("--fixed", action="store_true", help="fixed tool order instead of the planner")
     p.add_argument("--record", help="save every model answer of this run to FILE (MockLLM format)")
     p.add_argument("--no-monitor", action="store_true", help="plain output, no live monitor")
     p.add_argument("--max-steps", type=int, default=200)
-    p.add_argument("--max-usd", type=float, default=0.50)
+    p.add_argument("--max-usd", type=float, default=0.50, help="USD cap per run")
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="desk", description="Deadline Desk: deadlines you can quote.")
     sub = p.add_subparsers(dest="command")
     r = sub.add_parser("run", help="run the agent once over the source list")
-    r.add_argument("--mock", action="store_true", help="offline: fixture server and recorded model answers")
-    r.add_argument("--sources", help="JSON source list for a live run")
-    r.add_argument("--out", default=DEFAULT_OUT, help="output sandbox (library, traces, runs, questions)")
-    r.add_argument("--only", help="comma-separated source ids (mock)")
-    r.add_argument("--slow", action="store_true", help="mock: each model call takes 1.5 s (kill switch demo)")
-    r.add_argument("--live-planner", action="store_true",
-                   help="mock fixtures, live planner model (used to record the mock planner)")
-    r.add_argument("--fetch-timeout", type=float, default=None)
-    _common(r)
+    _run_args(r)
+    r.add_argument("--trigger", default="manual", choices=["manual", "schedule"],
+                   help="what started this run (cron or Task Scheduler: schedule)")
     r.set_defaults(func=_run, dir=None, live=False, answers=None)
+    w = sub.add_parser("watch", help="run again every interval until the kill switch is set")
+    _run_args(w)
+    w.add_argument("--every", required=True, help="interval: 30s, 15m, 6h, 1d")
+    w.add_argument("--runs", type=int, default=0, help="stop after N runs (0 = until stopped)")
+    w.set_defaults(func=_watch, dir=None, live=False, answers=None)
     t = sub.add_parser("trap", help="run the agent over a folder of files (e.g. the Trap Pack)")
     t.add_argument("dir", help="folder of inputs; EXPECTED.md and manifest.json are never read")
     t.add_argument("--out", default=None, help="sandbox; default: a 'run' folder next to DIR")
@@ -225,7 +305,22 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("stop", help="kill switch: ask a running agent to stop")
     s.add_argument("--out", default=DEFAULT_OUT)
     s.set_defaults(func=_stop)
+    u = sub.add_parser("resume", help="clear the kill switch after a stop (recorded in traces/)")
+    u.add_argument("--out", default=DEFAULT_OUT)
+    u.set_defaults(func=_resume)
     return p
+
+
+def _run_args(r: argparse.ArgumentParser) -> None:
+    r.add_argument("--mock", action="store_true", help="offline: fixture server and recorded model answers")
+    r.add_argument("--sources", help="JSON source list for a live run")
+    r.add_argument("--out", default=DEFAULT_OUT, help="output sandbox (library, traces, runs, questions)")
+    r.add_argument("--only", help="comma-separated source ids (mock)")
+    r.add_argument("--slow", action="store_true", help="mock: each model call takes 1.5 s (kill switch demo)")
+    r.add_argument("--live-planner", action="store_true",
+                   help="mock fixtures, live planner model (used to record the mock planner)")
+    r.add_argument("--fetch-timeout", type=float, default=None)
+    _common(r)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -238,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "command", None):
         parser.print_help()
         return 0
-    if args.command == "run" and args.fetch_timeout is None:
+    if args.command in ("run", "watch") and args.fetch_timeout is None:
         # Mock: the slow fixture page answers after timeout + 2 s, so the
         # timeout path is shown in seconds instead of the live 20 s.
         args.fetch_timeout = 2.0 if args.mock else 20.0

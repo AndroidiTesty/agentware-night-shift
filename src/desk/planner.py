@@ -162,7 +162,7 @@ class PlannerRunner(Runner):
     def run(self) -> RunResult:
         started = utc_now()
         self.items = {i.source_id: i for i in self._expand()}
-        self.emit(te.run_start(self.run_id, mode=f"{self.mode}, planner",
+        self.emit(te.run_start(self.run_id, trigger=self.trigger, mode=f"{self.mode}, planner",
                                model=getattr(self.planner_llm, "model", ""),
                                max_steps=getattr(self.limits, "max_steps", 0),
                                max_usd=getattr(self.limits, "max_usd", 0.0), sources=len(self.items)))

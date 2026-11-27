@@ -106,7 +106,11 @@ def test_cli_trap_reads_any_file_and_never_crashes(tmp_path, capsys):
     (pack / "bad.csv").write_text('a;b\n1;"open\n', encoding="utf-8")
     (pack / "EXPECTED.md").write_text("never read", encoding="utf-8")
     (pack / "manifest.json").write_text("{}", encoding="utf-8")
-    assert main(["trap", str(pack)]) == 0
+    assert main(["trap", str(pack)]) == 2  # no model given: refuse, say what to do
+    assert "--answers" in capsys.readouterr().err
+    answers = tmp_path / "answers.json"
+    answers.write_text('{"answers": []}', encoding="utf-8")
+    assert main(["trap", str(pack), "--answers", str(answers), "--no-monitor"]) == 0
     out = capsys.readouterr().out
     assert "DONE" in out and "sources 3" in out
     run = tmp_path / "run"  # default sandbox: a 'run' folder next to the inputs
@@ -208,3 +212,30 @@ def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
     mail = next((out / "outbox").glob("*.eml")).read_text(encoding="utf-8")
     assert "DISPUTED: essay deadline" in mail and "Question:" in mail
     assert d1.isoformat() in mail and d2.isoformat() in mail
+
+
+def test_stop_resume_and_watch_schedule(tmp_path, capsys):
+    import json
+    out = tmp_path / "sb"
+    assert main(["stop", "--out", str(out)]) == 0
+    assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(out), "--only", "t01-contest"]) == 3
+    assert "desk resume" in capsys.readouterr().err
+    assert main(["resume", "--out", str(out)]) == 0
+    resume = next((out / "traces").glob("resume-*.jsonl")).read_text(encoding="utf-8")
+    assert '"human_input"' in resume and not (out / "STOP").exists()
+    assert main(["watch", "--every", "1s", "--runs", "2", "--mock", "--fixed", "--no-monitor",
+                 "--out", str(out), "--only", "t01-contest"]) == 0
+    traces = sorted(p for p in (out / "traces").glob("*.jsonl") if not p.name.startswith("resume"))
+    assert len(traces) == 2
+    for t in traces:
+        first = json.loads(t.read_text(encoding="utf-8").splitlines()[0])
+        assert first["data"]["trigger"] == "schedule"
+
+
+def test_watch_stops_on_kill_switch_between_runs(tmp_path):
+    import threading
+    from desk.kill import request_stop
+    out = tmp_path / "sb"
+    threading.Timer(1.5, request_stop, args=(out,)).start()
+    assert main(["watch", "--every", "30s", "--mock", "--fixed", "--no-monitor",
+                 "--out", str(out), "--only", "t01-contest"]) == 3
