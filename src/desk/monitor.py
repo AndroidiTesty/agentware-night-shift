@@ -370,12 +370,8 @@ class Monitor:
             except TypeError:
                 self.kill_switch.set()  # type: ignore[attr-defined]
         elif self.stop_file is not None:
-            self.stop_file.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                with self.stop_file.open("x", encoding="utf-8") as fh:
-                    fh.write("S key in monitor\n")
-            except FileExistsError:
-                pass
+            from .kill import write_stop_file
+            write_stop_file(self.stop_file, "S key in monitor")
 
     # lifecycle
     def __enter__(self) -> "Monitor":

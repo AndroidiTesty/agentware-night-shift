@@ -59,6 +59,10 @@ class FileKillSwitch:
                 return  # first reason wins
             self._reason, self._by, self._at = reason, by, utc_now()
             self._event.set()
+        if by != "file":
+            # Every stop (S key, signal, code) leaves the same STOP file as `desk stop`, so the
+            # next run refuses to start until a person runs `desk resume`.
+            write_stop_file(self.stop_file, f"{reason} ({by})")
 
     def is_set(self) -> bool:
         if self._event.is_set():
@@ -144,16 +148,21 @@ class FileKillSwitch:
         self.trip(f"signal {name}", by="signal")
 
 
-def request_stop(sandbox: Path | str, reason: str = "desk stop") -> Path:
-    """What ``desk stop`` does: create the STOP file. Creating it again is harmless."""
-    path = Path(sandbox) / STOP_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
+def write_stop_file(path: Path | str, reason: str) -> Path:
+    """The one way a STOP file is made. Creating it again is harmless."""
+    path = Path(path)
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8") as fh:  # never overwrite an existing STOP
             fh.write(f"{utc_now()} {reason}\n")
     except FileExistsError:
         pass
     return path
+
+
+def request_stop(sandbox: Path | str, reason: str = "desk stop") -> Path:
+    """What ``desk stop`` does: create the STOP file."""
+    return write_stop_file(Path(sandbox) / STOP_FILE, reason)
 
 
 def stop_reason(kill, limits) -> str | None:

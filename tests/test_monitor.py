@@ -83,7 +83,7 @@ def test_s_key_sets_kill_switch_and_records_a_human_input():
 def test_s_key_falls_back_to_stop_file(tmp_path):
     mon = Monitor(stop_file=tmp_path / "STOP", keys=False)
     mon.on_key("s")
-    assert (tmp_path / "STOP").read_text(encoding="utf-8").startswith("S key")
+    assert "S key in monitor" in (tmp_path / "STOP").read_text(encoding="utf-8")
 
 
 def test_render_fits_a_1080p_recording_width():
