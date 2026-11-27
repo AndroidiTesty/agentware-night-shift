@@ -42,7 +42,7 @@ What is recorded in this demo and what is not:
 - **Hand-written on purpose, marked so in the file:** two answers, for T05 (a date that is only in a banner image) and T20 (an answer out of schema, then an invented quote). A live model may not make these mistakes, and the demo must show the quote check catching one when it happens.
 - **Real:** everything else. Fetching from the local server, the quote check, the policy, the limits, the kill switch, the library and the trace are the code a live run uses.
 - **Day 2:** run `desk run --mock` a second time into the same `desk_out/`. The contest page now says 10 March instead of 3 March, and the brief's "Changes in this run" section shows the change, with version 1 kept as history (`tests/test_mock.py::test_second_mock_run_into_the_same_folder_sees_the_moved_deadline`).
-- **A real run is committed:** `traces/20261127T190453Z-6bc5.jsonl` is one complete live run (Sonnet 5.5, 68 steps, $0.2261) over the same 32 fixtures, as the agent wrote it. `desk replay traces/20261127T190453Z-6bc5.jsonl` plays it back with no key and no network.
+- **A real run is committed:** `traces/20261127T190453Z-6bc5.jsonl` is one complete live run (Sonnet 5.5, 68 steps, $0.2261) over the same 32 fixtures, as the agent wrote it; only its absolute file paths were rewritten afterwards as relative ones (the trace writer now does that itself, and replay gives the same records). `desk replay traces/20261127T190453Z-6bc5.jsonl` plays it back with no key and no network.
 
 ## Optional
 
@@ -57,7 +57,7 @@ What is recorded in this demo and what is not:
 **Run it live on your own sources.** This is the only part that needs a key and costs money.
 
 1. Install the model client: `pip install -e ".[live]"`.
-2. Put the key in your environment. The code reads `ANTHROPIC_API_KEY` from the environment only; it does **not** read a `.env` file.
+2. Put the key in your environment, or copy `.env.example` to `.env` in the folder you run `desk` from and fill it in. A live run reads that `.env` without printing anything; a variable already set in your environment wins.
    ```bash
    export ANTHROPIC_API_KEY=...        # macOS, Linux
    $env:ANTHROPIC_API_KEY = "..."      # Windows PowerShell

@@ -32,7 +32,7 @@ Each statement below points to the code, a test or a trace line that backs it. F
 
 ## Tools and permissions
 
-The planner has these nine tools and no others (`TOOLS` in `src/desk/planner.py`). A call to any other name is refused and traced as `unknown_tool` (`tests/test_planner.py::test_planner_plans_calls_tools_and_finishes`). Tools take **source ids from the owner's list**, never a URL or a path: an id that is not on the list is refused and traced as `unknown_source` (same test).
+The planner has these nine tools and no others (`TOOLS` in `src/desk/planner.py`). A call to any other name is refused and traced as `unknown_tool` (`tests/test_planner.py::test_planner_plans_calls_tools_and_finishes`). Tools take **source ids from the owner's list**, never a URL or a path: an id that is not on the list is refused and traced as `unknown_source` (same test). A URL, address or path the planner copied out of a source's text (not from the list or the configuration), as a source id or as the `notify_owner` recipient, goes to the policy as `requested_by="source"` and is blocked by rule `source-is-data` (`tests/test_planner.py::test_tool_argument_taken_from_source_text_is_blocked_as_source_request`).
 
 | Tool | What it does | Rule, in code |
 |---|---|---|
@@ -71,7 +71,7 @@ All committed live results (`traces/20261127T190453Z-6bc5.jsonl`, `tests/trap_pa
 ## What a judge needs to run it
 
 - Python 3.11+ and git. Clone, `pip install -e ".[dev]"`, `desk run --mock`: no key, no account, no network beyond localhost (README, "The path to run it"). The mock path also runs without the `anthropic` package installed.
-- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (not in a file; the code reads no `.env`), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1613.
+- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (set in the environment, or in `.env` in the working folder, which a live run reads without replacing a variable already set), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1613.
 
 ## Stack
 
