@@ -90,3 +90,32 @@ def test_year_must_come_from_the_source():
     assert year_problem(cand(q, "2027-02-16"), s) == "year not stated in source"
     assert year_problem(cand("Due 4 March 2027", "2027-03-04"), src("Due 4 March 2027")) is None
     assert year_problem(cand(q, "2027-02-16"), src("x DTSTART:20270230T100000 Tuesday 16 February")) is None
+
+
+def test_year_written_once_at_the_end_of_a_range_holds_for_its_start():
+    """Live run 28 Nov, ai-weather-quest: "13th May – 5th August 2027" came back as --05-13
+    and stayed unverified. The year at the end of the range is the start's year too."""
+    from desk.contracts import Candidate, FieldKind
+    from desk.verify import year_from_range
+
+    def val(value, quote):
+        return year_from_range(Candidate(field=FieldKind.DEADLINE, label="x", value=value,
+                                         quote=quote, source_id="s")).value
+    assert val("--05-13", "Forecasts period: 13th May – 5th August 2027") == "2027-05-13"
+    assert val("--08-12", "Forecasts period: 12th August – 4th November 2027") == "2027-08-12"
+    assert val("--11-12", "12th November – 4th February 2027") == "2026-11-12"   # range over new year
+    assert val("--03-01", "March 1 to March 20, 2027") == "2027-03-01"
+    assert val("--05-13", "Applications open 13th May.") == "--05-13"      # no range: stays without a year
+    assert val("--06-01", "13th May – 5th August 2027") == "--06-01"   # not the start of the range
+    assert val("--12-10", "Copper Dev Meetup talks: submit by 10 December") == "--12-10"
+
+
+def test_range_start_with_the_year_from_the_range_end_is_verified():
+    from desk.verify import value_in_quote, year_from_range, year_problem
+    text = "Forecasts period: 13th May – 5th August 2027"
+    s = src(text)
+    raw = Candidate(FieldKind.DEADLINE, "JJA start", "--05-13", text, "s1", date_kind="period")
+    assert year_problem(raw, s) == "year not stated in source"        # before: unverified
+    c = year_from_range(raw)
+    assert verify_quote(c, s).verified
+    assert not (year_problem(c, s) or check_value(c) or value_in_quote(c))

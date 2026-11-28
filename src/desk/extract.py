@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .contracts import Candidate, FieldKind, LLMRequest, LLMResponse, Source
-from .verify import check_value, value_in_quote, verify_quote, year_problem
+from .verify import check_value, value_in_quote, verify_quote, year_from_range, year_problem
 
 MAX_PROMPT_CHARS = 60_000
 
@@ -202,11 +202,12 @@ def extract(source: Source, llm, *, before_call=lambda: None) -> ExtractResult:
                                  prompt=prompt + "\n\n" + REPAIR.format(error=err),
                                  source_id=source.id, attempt=2, json_schema=JSON_SCHEMA)
             continue
-        result.candidates = [
+        # year_from_range: "13th May – 5th August 2027" gives the start its year (code, from the quote)
+        result.candidates = [year_from_range(
             Candidate(field=FieldKind(c.field), label=c.label.strip(), value=c.value,
                       quote=c.quote, source_id=source.id, zone_note=c.zone_note or "not stated",
                       speaker=c.speaker,
-                      date_kind=c.date_kind if c.field == "deadline" else None)
+                      date_kind=c.date_kind if c.field == "deadline" else None))
             for c in out.candidates]
         result.instructions_seen = out.instructions_seen
         _requote(source, llm, prompt, result, before_call)

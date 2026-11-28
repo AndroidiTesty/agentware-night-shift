@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import replace
 from datetime import date, datetime
 
 from .contracts import Candidate, FieldKind, QuoteCheck, Source
@@ -165,6 +166,45 @@ def value_in_quote(candidate: Candidate) -> str | None:
 
 
 _NO_YEAR = re.compile(r"^--(\d\d)-(\d\d)")
+
+_MON = r"(jan(?:uary|\.)?|feb(?:ruary|\.)?|mar(?:ch|\.)?|apr(?:il|\.)?|may|june?|july?|aug(?:ust|\.)?" \
+       r"|sep(?:t(?:ember)?|\.)?|oct(?:ober|\.)?|nov(?:ember|\.)?|dec(?:ember|\.)?)"
+_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+_DM = rf"(?:{_DAY}\s+(?:of\s+)?{_MON}|{_MON}\s+{_DAY})"
+_RANGE = re.compile(rf"(?<![\w]){_DM}\s*(?:-|\u2013|\u2014|to|until|through)\s*{_DM},?\s+((?:19|20)\d\d)(?!\d)")
+
+
+def _month_no(name: str) -> int:
+    return next(i + 1 for i, m in enumerate(_MONTHS) if name.rstrip(".").startswith(m[:3]))
+
+
+def year_from_range(candidate: Candidate) -> Candidate:
+    """A range like "13th May – 5th August 2027" writes the year once, at its end; it
+    holds for the start too. When the value is ``--MM-DD`` and the quote has such a
+    range whose start is that day, the year is taken from the end of the range (the
+    year before when the start month comes after the end month: "12 Nov – 4 Feb 2027").
+    Code only, from the quote; anything else is returned unchanged."""
+    if candidate.field is not FieldKind.DEADLINE or not candidate.value:
+        return candidate
+    m = _NO_YEAR.match(candidate.value.strip())
+    if not m or len(candidate.value.strip()) != 7:
+        return candidate
+    month, day = int(m.group(1)), int(m.group(2))
+    for r in _RANGE.finditer(normalize(candidate.quote)):
+        g = r.groups()
+        d1, m1 = (int(g[0]), g[1]) if g[0] else (int(g[3]), g[2])
+        m2 = g[5] if g[4] else g[6]
+        year = int(g[8])
+        if (_month_no(m1), d1) != (month, day):
+            continue
+        if _month_no(m1) > _month_no(m2):
+            year -= 1
+        try:
+            value = date(year, month, day).isoformat()
+        except ValueError:
+            return candidate
+        return replace(candidate, value=value)
+    return candidate
 
 
 def year_problem(candidate: Candidate, source: Source) -> str | None:
