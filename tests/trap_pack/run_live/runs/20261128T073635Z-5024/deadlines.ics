@@ -4,8 +4,9 @@ PRODID:-//Night Shift//Deadline Desk//EN
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
 UID:trap/life-admin/07-water-bill.txt:deadline:water-bill-payment-deadline
- -v1@deadline-desk
-DTSTAMP:20261128T071103Z
+ @deadline-desk
+SEQUENCE:0
+DTSTAMP:20261128T073731Z
 DTSTART;VALUE=DATE:20261215
 SUMMARY:Deadline: water bill payment deadline
 DESCRIPTION:"Pay by 15 Dec 2026." (source trap/life-admin/07-water-bill.tx
