@@ -59,7 +59,7 @@ def test_s_key_stops_a_mock_run_mid_call(tmp_path, monkeypatch):
     started = {e.data.get("source_id") for e in events if e.type == EventType.CALLED
                and e.tool in ("fetch", "read_file")}
     assert len(started) == 3  # sources 4-6 never started
-    assert mon.state.status == "stopped" and "1 human inputs" in mon.state.end_line
+    assert mon.state.status == "stopped" and "1 human input ·" in mon.state.end_line
     # S leaves the same STOP file as `desk stop`: the next run refuses, resume clears it
     stop = out / "STOP"
     assert stop.exists() and "S key in monitor" in stop.read_text(encoding="utf-8")

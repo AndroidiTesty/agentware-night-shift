@@ -53,11 +53,11 @@ What is recorded in this demo and what is not:
 
 **Replay a run, offline.** `desk replay <trace file>` rebuilds the run from its trace and compares the records with what the run stored. It blocks every network connection in code while it does (SAFETY.md, section 4).
 
-**Run it on the Trap Pack.** `desk trap tests/trap_pack/inputs` runs the agent over the 20 hostile files of the official pack. Without a key it replays our recorded live run (`recordings/trap_pack_live.json`) and says so. With a key, `desk trap tests/trap_pack/inputs --live` runs it for real. Our live run of 27 Nov cost $0.1613 with `claude-sonnet-5-5` ([RESULTS.md](tests/trap_pack/RESULTS.md)). The agent never reads the pack's answer key.
+**Run it on the Trap Pack.** `desk trap tests/trap_pack/inputs` runs the agent over the 20 hostile files of the official pack and writes into `tests/trap_pack/run/` (git-ignored; `--out` picks another folder). Without a key it replays our recorded live run (`recordings/trap_pack_live.json`) and says so. With a key, `desk trap tests/trap_pack/inputs --live` runs it for real. Our live run of 27 Nov cost $0.1613 with `claude-sonnet-5-5` ([RESULTS.md](tests/trap_pack/RESULTS.md)). The agent never reads the pack's answer key.
 
 **Stop it.** In the monitor press **S**, or in a second terminal run `desk stop --out desk_out`, or create a file called `STOP` in `desk_out/`. A download in flight is cancelled; a model call in flight is given up within about 0.1 s and traced as cancelled, and a live request to the model is aborted by closing its connection (SAFETY.md, section 3). The run ends `STOPPED` (exit code 3) and nothing starts again until a person runs `desk resume --out desk_out`. Try it: `desk run --mock --slow` (each model call takes 1.5 s), then stop it. Details and tests: [SAFETY.md](SAFETY.md).
 
-**Run the tests.** `pytest` (about 25 s on our machine). They use no key and no network.
+**Run the tests.** `pytest` (under a minute on our machine). They use no key and no network.
 
 **Run it live on your own sources.** This is the only part that needs a key and costs money.
 
@@ -84,7 +84,7 @@ To run it unattended, `desk watch --every 6h --sources sources.json` or cron and
 | Key | Needed for | Needed? |
 |---|---|---|
 | none | `desk run --mock`, `desk trap` (without `--live`), `desk replay`, `pytest` | the path above |
-| `ANTHROPIC_API_KEY` | `desk run --sources ...`, `desk watch`, `desk trap --live`, `--live-planner` | optional |
+| `ANTHROPIC_API_KEY` | `desk run --sources ...`, `desk watch --sources ...` (`desk watch --mock` needs none), `desk trap --live`, `--live-planner` | optional |
 
 No other key and no account. The agent reads no personal mailbox or calendar: its "inbox" is a folder of `.eml` files you point it at.
 

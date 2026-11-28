@@ -12,3 +12,4 @@ build/
 desk_out/
 !examples/real_run/library/
 !examples/real_run/questions/
+tests/trap_pack/run/

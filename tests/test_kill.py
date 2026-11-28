@@ -36,6 +36,15 @@ def test_hand_made_stop_file(ks, tmp_path):
     assert ks.is_set()
 
 
+def test_stop_by_file_names_no_machine_path(ks, tmp_path):
+    """Jeníček k3 N6: the reason goes into the trace as text, so it must not carry the
+    absolute path of the STOP file (a user name on a shared trace)."""
+    request_stop(tmp_path, "desk stop")
+    assert ks.is_set()
+    assert ks.reason == "STOP file found in the output folder (desk stop)"
+    assert str(tmp_path) not in ks.reason
+
+
 def test_trip_is_sticky_and_first_reason_wins(ks, tmp_path):
     ks.trip("monitor key S", by="command")
     ks.trip("later")

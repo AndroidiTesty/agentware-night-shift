@@ -347,7 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
     w.set_defaults(func=_watch, dir=None, live=False, answers=None)
     t = sub.add_parser("trap", help="run the agent over a folder of files (e.g. the Trap Pack)")
     t.add_argument("dir", help="folder of inputs; EXPECTED.md and manifest.json are never read")
-    t.add_argument("--out", default=None, help="sandbox; default: a 'run' folder next to DIR")
+    t.add_argument("--out", default=None, help="sandbox; default: a 'run' folder next to DIR (git-ignored for tests/trap_pack)")
     t.add_argument("--live", action="store_true", help="real model (needs ANTHROPIC_API_KEY)")
     t.add_argument("--answers", help="recorded model answers (JSON) for an offline run")
     t.add_argument("--fetch-timeout", type=float, default=20.0)

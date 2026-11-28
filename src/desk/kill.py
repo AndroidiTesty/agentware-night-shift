@@ -72,9 +72,19 @@ class FileKillSwitch:
         except OSError:
             exists = False
         if exists:
-            self.trip(f"STOP file found: {self.stop_file}", by="file")
+            self.trip(self._file_reason(), by="file")
             return True
         return False
+
+    def _file_reason(self) -> str:
+        """The reason for a stop by file, without the machine path: the file's own text
+        (who wrote it and why), so a shared trace carries no user name."""
+        try:
+            text = self.stop_file.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            text = ""
+        text = " ".join(text.split()[1:]) if text[:4].isdigit() else text  # drop the timestamp
+        return f"{self.stop_file.name} file found in the output folder" + (f" ({text[:120]})" if text else "")
 
     def set(self, reason: str = "stopped from code", by: str = "code") -> None:
         """Alias of ``trip`` (threading.Event style)."""

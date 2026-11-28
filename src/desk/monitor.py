@@ -34,6 +34,11 @@ from . import trace_events as te
 RECENT_ROWS = 12
 DECISION_ROWS = 8
 
+
+def _n(count: int, word: str) -> str:
+    return f"{count} {word}" + ("" if count == 1 else "s")
+
+
 _KIND_STYLE = {
     "blocked": ("BLOCKED", "bold white on red"),
     # The word says who acted. BLOCKED only when code refused the action (a tool argument
@@ -163,7 +168,7 @@ class MonitorState:
                     row.status = "cancelled" if self.status == "stopped" else "unfinished"
             self.in_flight.clear()
             self.end_line = (f"{self.status.upper()} · {d.get('steps', 0)} steps · "
-                             f"{self.tool_calls} tool calls · {self.human_inputs} human inputs · "
+                             f"{_n(self.tool_calls, 'tool call')} · {_n(self.human_inputs, 'human input')} · "
                              f"${d.get('cost_usd', self.cost_usd):.4f} · {te.clip_words(str(d.get('reason', '')))}")
         self.last_summary = e.summary
 
