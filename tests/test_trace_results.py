@@ -103,6 +103,6 @@ def test_readme_vague_date_example_matches_the_trap_brief(tmp_path, monkeypatch)
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     verified = brief.split("## Verified")[1].split("\n## ")[0]
     assert "by Friday" not in verified
-    vague = brief.split("## Deadlines without a precise date")[1].split("\n## ")[0]
+    vague = brief.split("## Skipped by the agent")[1].split("\n## ")[0]
     assert [l for l in vague.splitlines() if "03-offsite-invite.eml" in l and "by Friday" in l]
     assert "by Friday" not in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
