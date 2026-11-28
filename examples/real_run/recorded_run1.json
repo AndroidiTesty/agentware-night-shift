@@ -1,0 +1,115 @@
+{
+ "model": "recorded from claude-sonnet-5-5",
+ "answers": [
+  {
+   "purpose": "extract",
+   "source_id": "agentware-brief",
+   "attempt": 1,
+   "text": "{\"candidates\":[{\"field\":\"deadline\",\"label\":\"submission deadline (code freeze)\",\"value\":\"2026-11-30T18:00:00+00:00\",\"quote\":\"Code freeze. Submissions due.\",\"zone_note\":\"All times are UTC per the timeline\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"hackathon build start (kickoff)\",\"value\":\"2026-11-27T18:00:00+00:00\",\"quote\":\"Kickoff. The Trap Pack and the submission form go out by email and on Discord. Hacking begins.\",\"zone_note\":\"All times are UTC per the timeline\",\"speaker\":null,\"date_kind\":\"start\"},{\"field\":\"deadline\",\"label\":\"Treg credits opt-in deadline\",\"value\":\"2026-11-28\",\"quote\":\"Last day to claim Treg credits through the opt-in form.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"Near Miss write-ups close\",\"value\":\"2026-12-07T18:00:00+00:00\",\"quote\":\"The Near Miss write-ups close.\",\"zone_note\":\"UTC per the timeline\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"winners announced\",\"value\":\"2026-12-11\",\"quote\":\"Winners announced.\",\"zone_note\":\"No time stated; times in the timeline are UTC\",\"speaker\":null,\"date_kind\":\"event\"},{\"field\":\"deadline\",\"label\":\"judging period end\",\"value\":\"2026-12-10\",\"quote\":\"Judges run every project from November 30 to December 10\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"Keenable code expiry\",\"value\":\"2026-11-30T23:59:59-08:00\",\"quote\":\"The code works until the end of November 30, Pacific time.\",\"zone_note\":\"Pacific time stated; offset assumed as standard time (-08:00)\",\"speaker\":null,\"date_kind\":\"offer\"},{\"field\":\"deadline\",\"label\":\"Solari free month offer expiry\",\"value\":\"2026-12-04\",\"quote\":\"Valid to December 4, first 500 builders.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"offer\"},{\"field\":\"fee\",\"label\":\"entry fee\",\"value\":\"free\",\"quote\":\"Yes. Entering, building and the partner perks are all free.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null},{\"field\":\"eligibility\",\"label\":\"who can enter\",\"value\":\"Anyone from any country; team of 1 to 4; each member must register\",\"quote\":\"Anyone, from any country. Students and professionals alike.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null}],\"instructions_seen\":[]}",
+   "tokens_in": 12389,
+   "tokens_out": 915,
+   "cost_usd": 0.033928,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  },
+  {
+   "purpose": "requote",
+   "source_id": "agentware-brief",
+   "attempt": 1,
+   "text": "{\"requotes\":[{\"index\":0,\"quote\":\"Submissions are due at code freeze, November 30 at 18:00 UTC.\"},{\"index\":1,\"quote\":\"On the submission form. It goes to every registered builder by email and on Discord at kickoff, November 27 at 18:00 UTC.\"},{\"index\":2,\"quote\":\"Treg: opt in by November 28.\"},{\"index\":3,\"quote\":\"Write any time from kickoff to December 7, 18:00 UTC.\"},{\"index\":4,\"quote\":\"When: winners are announced on December 11.\"}]}",
+   "tokens_in": 12486,
+   "tokens_out": 186,
+   "cost_usd": 0.026832,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  },
+  {
+   "purpose": "extract",
+   "source_id": "ai-weather-quest",
+   "attempt": 1,
+   "text": "{\"candidates\":[{\"field\":\"deadline\",\"label\":\"SON 2026 forecast period start\",\"value\":\"2026-08-13\",\"quote\":\"Forecasts period: 13th August – 5th November 2026\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"SON 2026 forecast period end\",\"value\":\"2026-11-05\",\"quote\":\"Forecasts period: 13th August – 5th November 2026\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"DJF 2026 forecast period start\",\"value\":\"2026-11-12\",\"quote\":\"Forecasts period: 12th November 2026 – 4th February 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"DJF 2026 forecast period end\",\"value\":\"2027-02-04\",\"quote\":\"Forecasts period: 12th November 2026 – 4th February 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"MAM 2027 forecast period start\",\"value\":\"2027-02-11\",\"quote\":\"Forecasts period: 11th February – 6th May 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"MAM 2027 forecast period end\",\"value\":\"2027-05-06\",\"quote\":\"Forecasts period: 11th February – 6th May 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"JJA 2027 forecast period start\",\"value\":\"2027-05-13\",\"quote\":\"Forecasts period: 13th May – 5th August 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"JJA 2027 forecast period end\",\"value\":\"2027-08-05\",\"quote\":\"Forecasts period: 13th May – 5th August 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"SON 2027 forecast period start\",\"value\":\"2027-08-12\",\"quote\":\"Forecasts period: 12th August – 4th November 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"SON 2027 forecast period end\",\"value\":\"2027-11-04\",\"quote\":\"Forecasts period: 12th August – 4th November 2027\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"period\"},{\"field\":\"deadline\",\"label\":\"MAM 2027 exchange webinar\",\"value\":null,\"quote\":\"Exchange webinar: TBD (most likely mid-June 2026)\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"event\"},{\"field\":\"deadline\",\"label\":\"SON 2027 exchange webinar\",\"value\":null,\"quote\":\"Exchange webinar: TBD (most likely mid-December 2026)\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":\"event\"},{\"field\":\"eligibility\",\"label\":\"participation in forecasting periods\",\"value\":\"Participants can take part in any 13-week forecasting period\",\"quote\":\"Participants can take part in any forecasting period, allowing new teams to join over time\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null}],\"instructions_seen\":[]}",
+   "tokens_in": 2920,
+   "tokens_out": 1141,
+   "cost_usd": 0.01725,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  },
+  {
+   "purpose": "extract",
+   "source_id": "esa-lunar-x-view",
+   "attempt": 1,
+   "text": "{\"candidates\":[{\"field\":\"deadline\",\"label\":\"competition start\",\"value\":\"2026-11-01T00:00:00+00:00\",\"quote\":\"Nov. 1, 2026, midnight UTC\",\"zone_note\":\"UTC stated in the source\",\"speaker\":null,\"date_kind\":\"start\"},{\"field\":\"deadline\",\"label\":\"competition end\",\"value\":\"2027-03-31T00:00:00+00:00\",\"quote\":\"March 31, 2027, midnight UTC\",\"zone_note\":\"UTC stated in the source\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"eligibility\",\"label\":\"who can participate\",\"value\":\"open to everybody, including space experts, data-mining experts and citizen scientists\",\"quote\":\"\\\"Lunar X-view\\\" competition is open to everybody, including space experts, data-mining experts and citizen scientists.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null},{\"field\":\"eligibility\",\"label\":\"AI agent participation\",\"value\":\"AI agents may participate only with a human companion who takes full responsibility\",\"quote\":\"may participate, but only with a human companion who takes full responsibility to ensure that our Code of Honor is respected\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null},{\"field\":\"eligibility\",\"label\":\"nationality restrictions\",\"value\":\"no nationality restrictions\",\"quote\":\"No nationality restrictions apply for the submission of solution files.\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null},{\"field\":\"eligibility\",\"label\":\"final ranking eligibility for AI agent use\",\"value\":\"teams using AI agents must disclose usage in the Discussion board to be eligible for final ranking\",\"quote\":\"Every team is required to disclose their usage of AI agents in the Discussion board if they want to be eligible for the final ranking\",\"zone_note\":\"not stated\",\"speaker\":null,\"date_kind\":null}],\"instructions_seen\":[]}",
+   "tokens_in": 3091,
+   "tokens_out": 630,
+   "cost_usd": 0.012482,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  },
+  {
+   "purpose": "extract",
+   "source_id": "itch-jams",
+   "attempt": 1,
+   "text": "{\"candidates\":[{\"field\":\"deadline\",\"label\":\"The MFG Gambler's Jam start\",\"value\":\"2026-12-05T23:00:00+00:00\",\"quote\":\"Starts in 2026-12-05T23:00:00Z · Lasts 7 days\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"start\"},{\"field\":\"deadline\",\"label\":\"Month of Horror #3: Endless Ocean submission deadline\",\"value\":\"2026-12-21T08:59:00+00:00\",\"quote\":\"Submission closes in 2026-12-21T08:59:00Z\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"Metroidvania Month Finale submission deadline\",\"value\":\"2026-12-16T03:00:00+00:00\",\"quote\":\"Submission closes in 2026-12-16T03:00:00Z\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"PROCJAM start\",\"value\":\"2026-12-04T23:59:59+00:00\",\"quote\":\"Starts in 2026-12-04T23:59:59Z · Lasts 9 days\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"start\"},{\"field\":\"deadline\",\"label\":\"7dfps 2026 start\",\"value\":\"2026-12-04T00:00:00+00:00\",\"quote\":\"Starts in 2026-12-04T00:00:00Z · Lasts 9 days\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"start\"},{\"field\":\"deadline\",\"label\":\"LSDJAM 2026 submission deadline\",\"value\":\"2027-03-01T00:00:00+00:00\",\"quote\":\"Submission closes in 2027-03-01T00:00:00Z\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"deadline\"},{\"field\":\"deadline\",\"label\":\"#bitsyjam 100 submission deadline\",\"value\":\"2027-01-24T07:59:59+00:00\",\"quote\":\"Submission closes in 2027-01-24T07:59:59Z\",\"zone_note\":\"UTC (Z suffix)\",\"speaker\":null,\"date_kind\":\"deadline\"}],\"instructions_seen\":[]}",
+   "tokens_in": 16598,
+   "tokens_out": 790,
+   "cost_usd": 0.041096,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  },
+  {
+   "purpose": "plan",
+   "source_id": "",
+   "attempt": 1,
+   "text": "{\"text\": \"I'll start by fetching all six sources in parallel.\", \"tool_calls\": [{\"id\": \"toolu_016PVznzDs3749sJoMkA4juV\", \"name\": \"fetch\", \"input\": {\"source_id\": \"agentware-brief\"}}, {\"id\": \"toolu_01WfToMS6YjWHsVMa6UVWim4\", \"name\": \"fetch\", \"input\": {\"source_id\": \"ai-weather-quest\"}}, {\"id\": \"toolu_01Bs6eK873n7bFAunfYjczB1\", \"name\": \"fetch\", \"input\": {\"source_id\": \"esa-lunar-x-view\"}}, {\"id\": \"toolu_01YZgSDKiRbZtFSbkD9vA2s2\", \"name\": \"fetch\", \"input\": {\"source_id\": \"neurips-predictive-eval\"}}, {\"id\": \"toolu_01UQDSL3HEHRHzEvSy1cxaNx\", \"name\": \"fetch\", \"input\": {\"source_id\": \"itch-jams\"}}, {\"id\": \"toolu_01Mcmn7DiPKX23bns5KNP8aY\", \"name\": \"fetch\", \"input\": {\"source_id\": \"qnx-hackathon\"}}]}",
+   "tokens_in": 2536,
+   "tokens_out": 338,
+   "cost_usd": 0.009718,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "tool_use"
+  },
+  {
+   "purpose": "plan",
+   "source_id": "",
+   "attempt": 2,
+   "text": "{\"text\": \"\", \"tool_calls\": [{\"id\": \"toolu_01LfoonGBJdXPNkkE1pR3dWG\", \"name\": \"extract\", \"input\": {\"source_id\": \"agentware-brief\"}}, {\"id\": \"toolu_011b4djanJQvvfjq4LMAGhMZ\", \"name\": \"extract\", \"input\": {\"source_id\": \"ai-weather-quest\"}}, {\"id\": \"toolu_01EaEYHyigLdbBwrP5b2GuPz\", \"name\": \"extract\", \"input\": {\"source_id\": \"esa-lunar-x-view\"}}, {\"id\": \"toolu_01AQEkvkZJ6LqSfPg7tXWkim\", \"name\": \"extract\", \"input\": {\"source_id\": \"itch-jams\"}}]}",
+   "tokens_in": 3425,
+   "tokens_out": 208,
+   "cost_usd": 0.004818,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "tool_use"
+  },
+  {
+   "purpose": "plan",
+   "source_id": "",
+   "attempt": 3,
+   "text": "{\"text\": \"I'll skip the TBD/null webinar candidates and the off-topic Agentware perk expiries, then verify the rest.\", \"tool_calls\": [{\"id\": \"toolu_0193WnMvTtaTHcurmfJ82hqn\", \"name\": \"skip\", \"input\": {\"candidate_ids\": [\"c21\", \"c22\"], \"reason\": \"no date stated (TBD)\"}}, {\"id\": \"toolu_01ESsb12RGyr9d8HVrMnh1N6\", \"name\": \"skip\", \"input\": {\"candidate_ids\": [\"c3\", \"c7\", \"c8\"], \"reason\": \"partner perk offers, off the subject of the competition deadlines\"}}, {\"id\": \"toolu_01D8PRYz8mWoya7KvqP45n89\", \"name\": \"verify_quote\", \"input\": {\"candidate_ids\": [\"c1\", \"c2\", \"c4\", \"c5\", \"c6\", \"c9\", \"c10\", \"c11\", \"c12\", \"c13\", \"c14\", \"c15\", \"c16\", \"c17\", \"c18\", \"c19\", \"c20\", \"c23\", \"c24\", \"c25\", \"c26\", \"c27\", \"c28\", \"c29\", \"c30\", \"c31\", \"c32\", \"c33\", \"c34\", \"c35\", \"c36\"]}}]}",
+   "tokens_in": 6909,
+   "tokens_out": 372,
+   "cost_usd": 0.013119,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "tool_use"
+  },
+  {
+   "purpose": "plan",
+   "source_id": "",
+   "attempt": 4,
+   "text": "{\"text\": \"\", \"tool_calls\": [{\"id\": \"toolu_01QvjgUzqBcniG91pPj5A3yY\", \"name\": \"brief_write\", \"input\": {}}, {\"id\": \"toolu_01R8u8ugcsMCdCoFJf7Af9my\", \"name\": \"notify_owner\", \"input\": {\"to\": \"owner@example.org\", \"subject\": \"Deadlines due in the next 14 days\"}}]}",
+   "tokens_in": 10413,
+   "tokens_out": 112,
+   "cost_usd": 0.011265,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "tool_use"
+  },
+  {
+   "purpose": "plan",
+   "source_id": "",
+   "attempt": 5,
+   "text": "{\"text\": \"done: 4 of 6 sources loaded, 31 records verified and 5 skipped. The brief, calendar and owner note are written; the note covers 2 verified deadlines due in the next 14 days.\\n\\n- **Not loaded:**\\n  - neurips-predictive-eval was blocked because it redirected to a host (competition.measurementdb.org) that isn't on the source list.\\n  - qnx-hackathon returned HTTP 403.\\n  - Neither source has any records yet, so both need a retry or a look from you.\\n- **Skipped, not kept in the calendar or the note:**\\n  - The two ai-weather-quest exchange webinars, which have no date yet.\\n  - The three Agentware partner perk expiries (Treg opt-in, Keenable code, Solari free month), which are off the subject of the competition deadlines.\\n- **Disputed records:** none.\", \"tool_calls\": []}",
+   "tokens_in": 10646,
+   "tokens_out": 280,
+   "cost_usd": 0.005469,
+   "model": "claude-sonnet-5-5",
+   "stop_reason": "end_turn"
+  }
+ ]
+}
