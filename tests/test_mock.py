@@ -218,15 +218,19 @@ def test_mock_brief_lists_lark_as_a_verified_deadline_in_the_calendar(tmp_path, 
     assert "20270501" in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
 
 
-def test_readme_vague_dates_t10_t14_are_listed_as_left_out_in_the_mock_brief(tmp_path, monkeypatch):
-    """README, Honest limits: in the mock run the planner leaves t10 and t14 out, and says so."""
+def test_readme_vague_dates_t10_t14_are_listed_as_skipped_by_the_agent_in_the_mock_brief(tmp_path, monkeypatch):
+    """README, Honest limits: in the mock run the planner skips t10 and t14; their quotes pass the
+    check, so they are stored as skipped and the brief lists them with the planner's reason."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     from desk.cli import main as desk_main
     out = tmp_path / "out"
     assert desk_main(["run", "--mock", "--no-monitor", "--out", str(out)]) == 0
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
-    left = brief.split("## Left out by the planner")[1].split("\n## ")[0]
-    assert "- t10-moved: " in left and "- t14-two-weeks: " in left
+    skipped = _section(brief, "Skipped by the agent (verified, judged low relevance)")
+    assert "| t10-moved |" in skipped and "| t14-two-weeks |" in skipped
+    assert "\\| Decision \\| May 2027 \\|" in skipped        # a pipe in a quote does not break the table
+    ics = next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
+    assert "t10-moved" not in ics and "Round 1 decision" not in ics
 
 
 def _section(brief, title):
@@ -246,8 +250,12 @@ def test_mock_day_two_replays_the_planner_on_the_same_facts_not_on_shifted_ids(t
     assert "new versions 1 |" in summaries[-1]           # only the moved deadline
     day1, day2 = (p.read_text(encoding="utf-8") for p in
                   sorted(out.glob("runs/*/brief.md"), key=lambda p: p.parent.name))
+    skipped = "Skipped by the agent (verified, judged low relevance)"
+    assert _section(day1, skipped)
+    assert _section(day2, skipped) == _section(day1, skipped)   # skipped again: same records, no new version
     assert _section(day2, "Left out by the planner") == _section(day1, "Left out by the planner")
     assert "Round 2 application deadline" not in _section(day2, "Left out by the planner")
+    assert "Round 2 application deadline" not in _section(day2, skipped)
     v1 = {l for l in _section(day1, "Verified").splitlines() if l.startswith("| ")}
     v2 = {l for l in _section(day2, "Verified").splitlines() if l.startswith("| ")}
     assert v2 - v1 == {l for l in v2 if "t01-contest" in l and "March 10" in l}

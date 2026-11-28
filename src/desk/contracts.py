@@ -66,6 +66,8 @@ class RecordStatus(_Str):
     VERIFIED = "verified"      # quote found verbatim in the source text
     UNVERIFIED = "unverified"  # quote not found, or value invalid; see reason
     DISPUTED = "disputed"      # several candidates for the same record disagree
+    SKIPPED = "skipped"        # quote verified, but the planner judged it not relevant (reason says why);
+                               # kept so the owner still sees it; never in the calendar or the note
 
 
 class Action(_Str):

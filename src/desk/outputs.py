@@ -139,10 +139,24 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                 "They are kept as history and left out of the calendar and the note.", ""]
         out += [f"- {v.record_id}: {v.value} ({v.status.value}, last stored in run {v.run_id}), "
                 f"\"{_q(v.quote, 120)}\"" for v in gone]
+    passed_over = sorted((v for v in latest if v.status is RecordStatus.SKIPPED), key=_sort_key)
+    if passed_over:
+        out += ["", "## Skipped by the agent (verified, judged low relevance)", "",
+                "The quote passed the check, but the planner chose not to keep these, with the reason "
+                "it gave. They stay in the library, marked skipped, and are left out of the calendar "
+                "and the note.", "",
+                "| What | Value | Source | Quote | Planner's reason |", "|---|---|---|---|---|"]
+        for v in passed_over:
+            why = v.reason.removeprefix("skipped by planner: ").split(" (quote check: ")[0]
+            kind = f" ({v.date_kind})" if v.field is FieldKind.DEADLINE and v.date_kind else ""
+            cells = [f"{v.field.value}{kind}: {_q(v.label, 60)}", v.value or "not stated precisely",
+                     v.source_id, f"\"{_q(v.quote)}\"", _q(why, 120)]
+            out.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
     if left_out:
         out += ["", "## Left out by the planner", "",
                 "The planner read these candidates and chose not to keep them, with the reason it gave. "
-                "Before the quote check they were never stored; after it, a version marks them skipped.", ""]
+                "They are not stored as skipped: the quote did not pass the check, it reads as an "
+                "instruction from the source, or the record was already kept as written above.", ""]
         out += [f"- {sid}: {_q(label, 60)}, \"{_q(quote, 100)}\", because: {why}"
                 for sid, label, quote, why in left_out]
     if skipped:
