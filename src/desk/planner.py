@@ -492,7 +492,22 @@ class PlannerRunner(Runner):
                              record_id=record_id))
         return {"written": True, "note": "the run does not wait for an answer"}
 
+    UNHANDLED = "the planner neither checked, kept nor skipped it (no reason given)"
+
+    def _note_unhandled(self) -> None:
+        """A candidate the planner extracted and then did nothing with is not lost in silence:
+        it goes to "Left out by the planner" in the brief and to the trace (live run over the
+        real pages, 28 Nov: one forecast period start was dropped this way)."""
+        stored = {r.record_id for r in self.library.records()}
+        for cid, (c, src) in self.cands.items():
+            if cid in self.drafts or cid in self.skipped_cands or c.record_id in stored:
+                continue
+            self.left_out.append((src.id, c.label, c.quote, self.UNHANDLED))
+            self.emit(te.decided(self.run_id, "unhandled", f"{src.id} · {c.label} · {self.UNHANDLED}",
+                                 src.id, excerpt=c.quote, candidate=cid))
+
     def _brief_write(self) -> dict[str, Any]:
+        self._note_unhandled()
         self._cross_source()
         self.outputs_written.update(self._write_outputs())
         return {"written": sorted(self.outputs_written)}

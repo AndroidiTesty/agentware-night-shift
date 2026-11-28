@@ -210,9 +210,10 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             out.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
     if left_out:
         out += ["", "## Left out by the planner", "",
-                "The planner read these candidates and chose not to keep them, with the reason it gave. "
+                "The planner read these candidates and did not keep them, with the reason it gave. "
                 "They are not stored as skipped: the quote did not pass the check, it reads as an "
-                "instruction from the source, or the record was already kept as written above.", ""]
+                "instruction from the source, the record was already kept as written above, or the "
+                "planner did nothing with the candidate.", ""]
         out += [f"- {sid}: {_q(label, 60)}, \"{_q(quote, 100)}\", because: {why}"
                 for sid, label, quote, why in left_out]
     if skipped:

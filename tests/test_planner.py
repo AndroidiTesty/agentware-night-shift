@@ -158,6 +158,25 @@ def test_planner_skip_is_binding_before_and_after_verify(tmp_path):
     assert "Entry fee" not in brief.split("## Verified")[1].split("\n## ")[0]
 
 
+def test_candidate_the_planner_did_nothing_with_is_listed_as_left_out(tmp_path):
+    script = [
+        turn(1, "", ("fetch", {"source_id": "t01-contest"})),
+        turn(2, "", ("extract", {"source_id": "t01-contest"})),
+        turn(3, "", ("verify_quote", {"candidate_ids": ["c1"]})),
+        turn(4, "done"),
+    ]
+    with sandbox(only={"t01-contest"}) as sb:
+        r, trace = make(sb, tmp_path, script)
+        res = r.run()
+    assert res.status is RunStatus.DONE
+    left = open(res.outputs["brief"], encoding="utf-8").read().split("## Left out by the planner")[1]
+    for cid in ("c2", "c3"):
+        assert r.cands[cid][0].quote[:15] in left
+    assert left.count(PlannerRunner.UNHANDLED) == 2
+    assert sum(e.data.get("kind") == "unhandled" for e in trace.events) == 2
+    assert r.cands["c1"][0].quote[:15] not in left
+
+
 def test_skipped_unverified_or_instruction_candidates_stay_out_of_the_library(tmp_path):
     """Only a candidate whose quote passes the check is kept as skipped. An invented quote,
     or one the planner calls an instruction from the source, is left out as before."""
