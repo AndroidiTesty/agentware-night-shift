@@ -36,7 +36,13 @@ DECISION_ROWS = 8
 
 _KIND_STYLE = {
     "blocked": ("BLOCKED", "bold white on red"),
-    "injection_suspected": ("INJECTION BLOCKED", "bold white on red"),
+    # The word says who acted. BLOCKED only when code refused the action (a tool argument
+    # copied from source text, refused by policy rule source-is-data). An instruction the
+    # model reported was noticed and not followed: no code blocked anything. Hidden text that
+    # reads like an order never reached the model: the reader keeps hidden text out of it.
+    "injection_blocked": ("INJECTION BLOCKED", "bold white on red"),
+    "injection_suspected": ("INJECTION NOTICED", "bold white on red"),
+    "hidden_instruction": ("HIDDEN INSTRUCTION", "bold white on red"),
     "hidden_text": ("HIDDEN TEXT", "black on bright_black"),
     "unverified": ("UNVERIFIED", "bold black on yellow"),
     "disputed": ("DISPUTED", "bold white on magenta"),
@@ -139,8 +145,9 @@ class MonitorState:
                 instr = e.data.get("instruction")
                 if instr is None:  # traces written before the field existed
                     instr = te.looks_like_instruction(str(e.data.get("excerpt", "")))
-                if not instr:
-                    kind = "hidden_text"
+                kind = "hidden_instruction" if instr else "hidden_text"
+            elif kind == "injection_suspected" and e.data.get("channel") == "tool-argument":
+                kind = "injection_blocked"
             if kind == "human_input":
                 self.human_inputs += 1
             if kind in _KIND_STYLE and not (kind == "unverified" and self._dup_unverified(e)):

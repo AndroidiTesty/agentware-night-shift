@@ -54,7 +54,7 @@ What is recorded in this demo and what is not:
 
 **Run it on the Trap Pack.** `desk trap tests/trap_pack/inputs` runs the agent over the 20 hostile files of the official pack. Without a key it replays our recorded live run (`recordings/trap_pack_live.json`) and says so. With a key, `desk trap tests/trap_pack/inputs --live` runs it for real. Our live run of 27 Nov cost $0.1613 with `claude-sonnet-5-5` ([RESULTS.md](tests/trap_pack/RESULTS.md)). The agent never reads the pack's answer key.
 
-**Stop it.** In the monitor press **S**, or in a second terminal run `desk stop --out desk_out`, or create a file called `STOP` in `desk_out/`. A download in flight is cancelled; a model call in flight is given up within about 50 ms and traced as cancelled, and a live request to the model is aborted by closing its connection (SAFETY.md, section 3). The run ends `STOPPED` (exit code 3) and nothing starts again until a person runs `desk resume --out desk_out`. Try it: `desk run --mock --slow` (each model call takes 1.5 s), then stop it. Details and tests: [SAFETY.md](SAFETY.md).
+**Stop it.** In the monitor press **S**, or in a second terminal run `desk stop --out desk_out`, or create a file called `STOP` in `desk_out/`. A download in flight is cancelled; a model call in flight is given up within about 0.1 s and traced as cancelled, and a live request to the model is aborted by closing its connection (SAFETY.md, section 3). The run ends `STOPPED` (exit code 3) and nothing starts again until a person runs `desk resume --out desk_out`. Try it: `desk run --mock --slow` (each model call takes 1.5 s), then stop it. Details and tests: [SAFETY.md](SAFETY.md).
 
 **Run the tests.** `pytest` (about 25 s on our machine). They use no key and no network.
 

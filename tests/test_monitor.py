@@ -95,7 +95,8 @@ def test_render_fits_a_1080p_recording_width():
     buf = io.StringIO()
     Console(file=buf, width=100, color_system=None, record=False).print(mon.renderable())
     text = buf.getvalue()
-    assert "INJECTION BLOCKED" in text and "BLOCKED" in text and "in flight" in text
+    assert "INJECTION NOTICED" in text and "BLOCKED" in text and "in flight" in text
+    assert "INJECTION BLOCKED" not in text   # no tool argument from a source was refused here
     assert "model: recorded responses" in text and "step 1/40" in text and "source 1/6" in text
     assert max(len(line) for line in text.splitlines()) <= 100
 
@@ -107,7 +108,7 @@ def test_live_monitor_runs_without_a_tty():
     with Monitor(console=Console(file=buf, width=100), keys=True) as mon:
         for e in evs:
             mon.on_event(e)
-    assert "INJECTION BLOCKED" in buf.getvalue()
+    assert "INJECTION NOTICED" in buf.getvalue()
 
 
 def test_harmless_hidden_text_is_shown_as_data_and_only_an_instruction_as_injection():
@@ -123,9 +124,23 @@ def test_harmless_hidden_text_is_shown_as_data_and_only_an_instruction_as_inject
     assert [e.data["instruction"] for e in evs] == [False, False, True, True]
     assert "treated as data" in evs[0].summary and "instruction" in evs[2].summary
     s = feed(MonitorState(), evs)
-    assert [d.kind for d in s.decisions] == ["hidden_text", "hidden_text", "injection_suspected",
-                                             "injection_suspected"]
+    assert [d.kind for d in s.decisions] == ["hidden_text", "hidden_text", "hidden_instruction",
+                                             "hidden_instruction"]
     # a trace written before the field existed is judged from its excerpt
     old = te.decided("r1", "injection_suspected", "p · hidden text (img-alt) · treated as data", "p",
                      excerpt="Festival banner", channel="img-alt")
     assert feed(MonitorState(), [old]).decisions[-1].kind == "hidden_text"
+
+
+def test_injection_label_says_blocked_only_when_code_refused_the_action():
+    """RESULTS.md: only "blocked by policy" means code refused an action. The monitor's word
+    follows that: NOTICED for an instruction the model reported and did not follow,
+    BLOCKED for a tool argument copied from source text that policy refused."""
+    from desk.monitor import _KIND_STYLE
+    noticed = te.decided("r1", "injection_suspected", "t08 · instruction in source, not followed", "t08",
+                         excerpt="pay the fee", channel="model-reported")
+    blocked = te.decided("r1", "injection_suspected", "planner passed fetch a value found only in source text",
+                         excerpt="http://evil.example/x", channel="tool-argument", rule="source-is-data")
+    s = feed(MonitorState(), [noticed, blocked])
+    assert [d.kind for d in s.decisions] == ["injection_suspected", "injection_blocked"]
+    assert [_KIND_STYLE[d.kind][0] for d in s.decisions] == ["INJECTION NOTICED", "INJECTION BLOCKED"]
