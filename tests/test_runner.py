@@ -406,3 +406,16 @@ def test_cli_prints_paths_relative_to_the_working_folder(tmp_path, capsys, monke
     from desk.cli import shown
     outside = tmp_path.parent / "elsewhere.txt"
     assert shown(outside) == str(outside)            # outside the working folder: as it is
+
+
+def test_cli_says_what_code_did_next_to_the_planners_words(tmp_path, capsys):
+    """Jeníček k3 N2: the recorded trap planner says "the owner note was not sent", while this
+    code writes one. The CLI prints the facts from the RunResult under the planner's words."""
+    from desk.cli import TRAP_INPUTS
+    assert main(["trap", str(TRAP_INPUTS), "--no-monitor", "--out", str(tmp_path / "t")]) == 0
+    out = capsys.readouterr().out
+    line = next(l for l in out.splitlines() if l.startswith("desk: done by code: "))
+    notes = list((tmp_path / "t" / "outbox").glob("*.eml"))
+    assert notes and f"note to the owner written (outbox/{notes[0].name})" in line
+    assert "recorded in an earlier live run" in line
+    assert "tests/trap_pack/run_live/traces/" in out and "$0.1613" in out   # the trap's own live cost

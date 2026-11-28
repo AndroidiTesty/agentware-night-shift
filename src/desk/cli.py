@@ -179,7 +179,9 @@ def _run(args: argparse.Namespace) -> int:
           f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
           f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
-          f"${result.cost_usd:.4f}{_cost_note(mode, result.cost_usd)}")
+          f"${result.cost_usd:.4f}{_cost_note(mode, result.cost_usd, trap=trap_dir is not None)}")
+    if use_planner:
+        print(f"desk: {done_by_code(result, recorded=mode == 'mock')}")
     print(f"desk: trace {shown(policy.path_for('traces', f'{run_id}.jsonl'))}")
     for name, path in result.outputs.items():
         print(f"desk: {name} {shown(path)}")
@@ -205,17 +207,34 @@ def _save_recording(recorders, path: Path) -> None:
                                ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def _cost_note(mode: str, cost: float) -> str:
+def done_by_code(result, recorded: bool = False) -> str:
+    """What the run did, from the RunResult (code), next to the planner's own summary.
+    The planner's words can be wrong, and a recorded planner's words come from an
+    earlier run with other code: this line is what happened."""
+    notes = [Path(p).name for k, p in sorted(result.outputs.items()) if k.startswith("notify")]
+    note = (f"note to the owner written (outbox/{', outbox/'.join(notes)})" if notes
+            else "no note to the owner written")
+    brief = "brief written" if "brief" in result.outputs else "no brief written"
+    words = ("the planner's words above were recorded in an earlier live run; where they differ, "
+             "this line is what this run did" if recorded else "where the planner's words differ, "
+             "this line is what the run did")
+    return (f"done by code: {result.versions_written} new versions | {brief} | {note} "
+            f"({words})")
+
+
+def _cost_note(mode: str, cost: float, trap: bool = False) -> str:
     """A replayed run costs nothing; say so, and what the committed live run cost."""
     if mode != "mock" or cost:
         return ""
-    for t in sorted((REPO_ROOT / "traces").glob("*.jsonl"), reverse=True):
+    where = REPO_ROOT / ("tests/trap_pack/run_live/traces" if trap else "traces")
+    for t in sorted(where.glob("*.jsonl"), reverse=True):
         try:
             end = json.loads(t.read_text(encoding="utf-8").splitlines()[-1])
         except (OSError, ValueError, IndexError):
             continue
         if end.get("type") == "run_end" and end.get("data", {}).get("cost_usd"):
-            return (f" (recorded answers, no model called; the live run in traces/{t.name} "
+            rel = t.relative_to(REPO_ROOT).as_posix()
+            return (f" (recorded answers, no model called; the live run in {rel} "
                     f"cost ${float(end['data']['cost_usd']):.4f})")
     return " (recorded answers, no model called)"
 
