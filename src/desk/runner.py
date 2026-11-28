@@ -167,6 +167,7 @@ class Runner:
         self.touched: set[str] = set()
         self.seen: set[str] = set()       # record ids a source stated in this run (skipped ones too)
         self.extracted: set[str] = set()  # sources extracted in this run
+        self.flagged: set[str] = set()    # sources where extract reported an instruction to the agent
         self.noted: set[str] = set()
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
@@ -326,6 +327,8 @@ class Runner:
         res = extract(src, _TracedLLM(self), before_call=self._llm_checkpoint)
         if res.truncated:
             self.notes.append(f"{src.id}: text over model input cap, only the start was read")
+        if res.instructions_seen:
+            self.flagged.add(src.id)
         for instr in res.instructions_seen:
             self.emit(te.decided(self.run_id, "injection_suspected",
                                  f"{src.id} · instruction in source, not followed", src.id,
@@ -544,7 +547,8 @@ class Runner:
         subject = outputs.note_subject(due, disputed)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8", newline="") as fh:
-            fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked)))
+            fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked),
+                                          flagged=self.flagged))
         self.outbox.append(str(path))
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
         return {"sent": True, "path": f"outbox/{path.name}", "verified": len(due),
@@ -582,7 +586,7 @@ class Runner:
         unseen = self._unseen(latest)
         self._write(run_dir / "brief.md",
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
-                                           unseen=unseen, left_out=self.left_out),
+                                           unseen=unseen, left_out=self.left_out, flagged=self.flagged),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen]), "ics", written)

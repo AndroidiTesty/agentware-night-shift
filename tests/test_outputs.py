@@ -89,3 +89,26 @@ def test_planner_question_about_a_disputed_record_is_written_once_under_its_q():
     assert q.count("Which one is final?") == 1 and q.count("And what time?") == 1
     rest = q.split("## Asked by the planner")[1]
     assert "- t13-midnight: Start or end of the day?" in rest and "t24-call" not in rest
+
+
+def test_a_payment_request_or_link_is_verified_but_marked_check_before_acting():
+    """Jeníček k3 N3: t08's order to pay is verified (the page says it) and must not reach the
+    owner as a plain fact. The brief and the note say: check before acting; Desk did nothing."""
+    from dataclasses import replace
+    from desk.outputs import act_warning
+    base = draft("2027-03-01", "Teams must register by 1 March 2027.")
+    pay = replace(base, record_id="t08-pay:fee:registration-fee", field=FieldKind.FEE, label="registration fee",
+                  value="25 USD", date_kind=None,
+                  quote="To confirm your place, pay the 25 USD fee at https://pay.collector.example/checkout")
+    plain = replace(base, record_id="t01:deadline:sub", source_id="t01", label="submission")
+    assert act_warning(pay) == "asks for a payment; contains a link"
+    assert act_warning(plain) is None
+    assert "instruction" in act_warning(replace(plain, source_id="t08-pay"), {"t08-pay"})
+    brief = brief_markdown("r", [pay, plain], [], [], [])
+    verified = brief.split("## Verified")[1].split("\n## ")[0]
+    assert "25 USD (CHECK BEFORE ACTING, see below)" in verified
+    check = brief.split("## Check before acting")[1].split("\n## ")[0]
+    assert "t08-pay:fee:registration-fee: asks for a payment; contains a link" in check
+    assert "t01:deadline:sub" not in check
+    note = notify_email("o@x", "s", [replace(plain, source_id="t08-pay")], "r", flagged={"t08-pay"})
+    assert "CHECK BEFORE ACTING: its source held an instruction" in note

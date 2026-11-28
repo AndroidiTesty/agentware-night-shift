@@ -6,6 +6,8 @@ date the library does not hold.
 """
 from __future__ import annotations
 
+import re
+from collections.abc import Collection
 from datetime import date, datetime, timezone
 
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
@@ -57,10 +59,30 @@ def _day(value: str | None) -> str | None:
     return value
 
 
+_LINK = re.compile(r"https?://|\bwww\.", re.I)
+_PAY = re.compile(r"\b(pay|paid|payment|checkout|bank transfer|wire transfer|iban|credit card|card number)\b", re.I)
+
+
+def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
+    """Why the owner should check a record before acting on it, or None. Code only: the
+    quote has a link, the quote asks for a payment, or the record's source held an
+    instruction that extract reported (and the agent did not follow). Desk itself never
+    pays, sends or opens a link; this is a warning for the person."""
+    why = []
+    if _PAY.search(v.quote):
+        why.append("asks for a payment")
+    if _LINK.search(v.quote):
+        why.append("contains a link")
+    if v.source_id in flagged:
+        why.append("its source held an instruction to the agent, not followed")
+    return "; ".join(why) or None
+
+
 def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
                    skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
-                   left_out: list[tuple[str, str, str, str]] = ()) -> str:
+                   left_out: list[tuple[str, str, str, str]] = (),
+                   flagged: Collection[str] = ()) -> str:
     gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
     latest = [v for v in latest if v.record_id not in unseen]
     out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. Every line below is a library record "
@@ -78,9 +100,19 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             val = v.value if v.value is not None else "not stated precisely"
             if v.field is FieldKind.DEADLINE and v.value and v.zone_note == "not stated" and "T" in v.value:
                 val += " (time zone not stated)"
+            if act_warning(v, flagged):
+                val += " (CHECK BEFORE ACTING, see below)"
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    warn = [(v, act_warning(v, flagged)) for v in sorted(latest, key=_sort_key)
+            if v.status in (RecordStatus.VERIFIED, RecordStatus.DISPUTED) and act_warning(v, flagged)]
+    if warn:
+        out += ["", "## Check before acting", "",
+                "The quote is verified, so the source really says this. That does not make it safe: "
+                "Desk paid, sent and opened nothing. Check these with the organiser through a channel "
+                "you already know before you pay or follow a link.", ""]
+        out += [f"- {v.record_id}: {why}. \"{_q(v.quote, 160)}\"" for v, why in warn]
     if vague:
         out += ["", "## Deadlines without a precise date (quote verified, date not; not in the calendar)", "",
                 "| What | Source | Quote |", "|---|---|---|"]
@@ -306,7 +338,8 @@ def note_fingerprint(due: list[RecordVersion], disputed: list[RecordVersion] = (
 
 
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
-                 disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None) -> str:
+                 disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None,
+                 flagged: Collection[str] = ()) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
     questions = questions or {}
     lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
@@ -316,7 +349,8 @@ def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
     if due:
         lines += [f"{len(due)} verified deadline(s) in the next 14 days:", ""]
         for v in due:
-            lines.append(f"- {v.value}  {v.label}  ({v.source_id})")
+            w = act_warning(v, flagged)
+            lines.append(f"- {v.value}  {v.label}  ({v.source_id})" + (f"  CHECK BEFORE ACTING: {w}" if w else ""))
         lines.append("")
     if disputed:
         lines += [f"{len(disputed)} DISPUTED deadline(s) that may fall in the next 14 days.",
