@@ -412,7 +412,8 @@ class Runner:
                 self.versions_written += 1
                 self.changes.append((prev, stored))
                 if prev is not None:
-                    self.emit(te.decided(self.run_id, "changed",
+                    kind = "changed" if outputs.is_real_change(prev, stored) else "reworded"
+                    self.emit(te.decided(self.run_id, kind,
                                          f"{rid} · {prev.value} -> {stored.value} · v{prev.version} kept",
                                          src.id, old=prev.value, new=stored.value))
         return stored_out

@@ -112,3 +112,17 @@ def test_a_payment_request_or_link_is_verified_but_marked_check_before_acting():
     assert "t01:deadline:sub" not in check
     note = notify_email("o@x", "s", [replace(plain, source_id="t08-pay")], "r", flagged={"t08-pay"})
     assert "CHECK BEFORE ACTING: its source held an instruction" in note
+
+
+def test_one_rule_decides_what_is_a_change_for_brief_trace_and_monitor():
+    """Jeníček k3 N5: the monitor said "changed: 3" where the brief said "No changes". Both now
+    use outputs.is_real_change: a value phrased again from the same quote is REWORDED."""
+    from dataclasses import replace
+    from desk.outputs import is_real_change
+    a = draft("2026-11-30T23:59:00-08:00", "The code works until the end of November 30, Pacific time.")
+    assert not is_real_change(a, replace(a, value="2026-11-30T23:59:59-08:00"))   # same sentence, same day
+    assert is_real_change(a, replace(a, value="2026-12-01T23:59:00-08:00"))       # another day
+    assert is_real_change(a, replace(a, quote="Until December 1."))
+    assert is_real_change(a, replace(a, status=RecordStatus.DISPUTED))
+    e = replace(a, field=FieldKind.ELIGIBILITY, value="parental consent", quote="Minors need consent.")
+    assert not is_real_change(e, replace(e, value="parent/guardian consent"))

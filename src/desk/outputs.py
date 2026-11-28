@@ -78,6 +78,16 @@ def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
     return "; ".join(why) or None
 
 
+def is_real_change(old: RecordVersion, new: RecordVersion) -> bool:
+    """A change for the owner: a different quote, a different status, or a date on another
+    day. The same words from the source with the value phrased again ("23:59:00" against
+    "23:59:59" read from one sentence, "parental" against "parent/guardian consent") is a
+    new version, not a change. The brief, the trace and the monitor use this one rule."""
+    is_date = _day(old.value) != old.value or _day(new.value) != new.value
+    return old.quote != new.quote or old.status is not new.status or (
+        is_date and _day(old.value) != _day(new.value))
+
+
 def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
                    skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
@@ -143,8 +153,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     real = []
     for o, n in first.values():
         n = now.get(n.record_id, n)  # what the library holds at the end of the run
-        is_date = _day(o.value) != o.value or _day(n.value) != n.value
-        if o.quote != n.quote or o.status is not n.status or (is_date and _day(o.value) != _day(n.value)):
+        if is_real_change(o, n):
             real.append((o, n))
     if real:
         for old, new in real:

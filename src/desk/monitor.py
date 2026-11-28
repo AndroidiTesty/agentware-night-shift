@@ -47,6 +47,8 @@ _KIND_STYLE = {
     "unverified": ("UNVERIFIED", "bold black on yellow"),
     "disputed": ("DISPUTED", "bold white on magenta"),
     "changed": ("CHANGED", "bold black on cyan"),
+    # a new version with the same quote, status and day: the value phrased again, no change
+    "reworded": ("REWORDED", "black on bright_black"),
     "kill_switch": ("KILL SWITCH", "bold white on red"),
     "limit": ("LIMIT", "bold black on yellow"),
     "human_input": ("HUMAN INPUT", "bold black on white"),

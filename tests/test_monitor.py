@@ -144,3 +144,11 @@ def test_injection_label_says_blocked_only_when_code_refused_the_action():
     s = feed(MonitorState(), [noticed, blocked])
     assert [d.kind for d in s.decisions] == ["injection_suspected", "injection_blocked"]
     assert [_KIND_STYLE[d.kind][0] for d in s.decisions] == ["INJECTION NOTICED", "INJECTION BLOCKED"]
+
+
+def test_a_reworded_version_is_not_counted_as_changed():
+    from desk.monitor import _KIND_STYLE
+    s = feed(MonitorState(), [te.decided("r1", "reworded", "a:deadline:x · 23:59:00 -> 23:59:59 · v1 kept", "a"),
+                              te.decided("r1", "changed", "b:deadline:y · 3 Mar -> 10 Mar · v1 kept", "b")])
+    assert [d.kind for d in s.decisions] == ["reworded", "changed"]
+    assert s.counts.get("changed") == 1 and _KIND_STYLE["reworded"][0] == "REWORDED"
