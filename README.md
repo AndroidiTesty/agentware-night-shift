@@ -27,6 +27,7 @@ desk run --mock
 ```
 desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
 desk: sources 28 | new versions 52 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; the live run in traces/20261127T190453Z-6bc5.jsonl cost $0.2261)
+desk: done by code: 52 new versions | brief written | note to the owner written (outbox/20261127T192307Z-6c5e-1.eml) (the planner's words above were recorded in an earlier live run; ...)
 desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
 desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md
 desk: ics desk_out\runs\20261127T192307Z-6c5e\deadlines.ics
@@ -34,7 +35,7 @@ desk: questions desk_out\questions\20261127T192307Z-6c5e.md
 desk: notify1 desk_out\outbox\20261127T192307Z-6c5e-1.eml
 ```
 
-(Your run id differs. The counts are those of one run on one commit; 28 of the 32 sources load and 4 are made to fail on purpose.) Open `desk_out/runs/<run id>/brief.md`: every line is a record with its quote. That is the whole job; everything below is optional.
+(Your run id differs. The counts are those of one run on one commit; 28 of the 32 sources load and 4 are made to fail on purpose. The `planner finished` line is the planner's own words; the `done by code` line is built from the run's result, so where the two differ, the second one is what happened.) Open `desk_out/runs/<run id>/brief.md`: every line is a record with its quote. That is the whole job; everything below is optional.
 
 What is recorded in this demo and what is not:
 
