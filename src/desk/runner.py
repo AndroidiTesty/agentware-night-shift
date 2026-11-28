@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import secrets
+import threading
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -61,18 +62,58 @@ class WorkItem:
     path: Path | None = None
 
 
+KILL_POLL_S = 0.05  # how often a waiting model call looks at the kill switch
+
+
+class CallAbandoned(Exception):
+    """The kill switch was set while a model call was in flight; the run stopped waiting."""
+
+
 class _TracedLLM:
-    """Wraps the client: called/got/cost events, limits charged, kill switch honoured."""
+    """Wraps the client: called/got/cost events, limits charged, kill switch honoured.
+
+    The client's call runs in a worker thread and the run waits for it in steps of
+    ``KILL_POLL_S``, looking at the kill switch each time. When the switch is set the
+    run stops waiting at once, asks the client to abort its request (``cancel()``, if
+    the client has one: ``AnthropicClient`` closes its HTTP connection) and raises
+    ``StopRun``. An answer that arrives later is never read.
+    """
 
     def __init__(self, runner: "Runner", inner: LLMClient | None = None):
         self.r = runner
         self.inner = inner or runner.llm
 
+    def _call_inner(self, request: LLMRequest) -> LLMResponse:
+        box: dict[str, Any] = {}
+        done = threading.Event()
+
+        def work() -> None:
+            try:
+                box["resp"] = self.inner.complete(request)
+            except BaseException as exc:  # handed to the waiting thread
+                box["exc"] = exc
+            finally:
+                done.set()
+
+        threading.Thread(target=work, name="desk-model-call", daemon=True).start()
+        while not done.wait(KILL_POLL_S):
+            if self.r.kill.is_set():
+                cancel = getattr(self.inner, "cancel", None)
+                if callable(cancel):
+                    try:
+                        cancel()
+                    except Exception:
+                        pass
+                raise CallAbandoned("kill switch set while the model call was in flight")
+        if "exc" in box:
+            raise box["exc"]
+        return box["resp"]
+
     def complete(self, request: LLMRequest) -> LLMResponse:
         r = self.r
         call = r.emit(te.llm_called(r.run_id, request))
         try:
-            resp = self.inner.complete(request)
+            resp = self._call_inner(request)
         except Exception as exc:
             if r.kill.is_set():
                 r.emit(te.got(r.run_id, call, CallStatus.CANCELLED, "llm · cancelled by kill switch"))

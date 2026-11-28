@@ -83,9 +83,18 @@ class AnthropicClient:
         except ImportError as exc:  # optional dependency
             raise LLMError("the 'anthropic' package is not installed: pip install anthropic") from exc
         self._anthropic = anthropic
+        self._timeout = timeout
         self.model = model or os.environ.get("DESK_MODEL", DEFAULT_MODEL)
         # The SDK reads the key from the environment itself; we never hold it.
         self._client = anthropic.Anthropic(timeout=timeout, max_retries=2)
+
+    def cancel(self) -> None:
+        """Abort the request in flight: close the HTTP client it uses (its socket closes,
+        so the waiting read fails at once) and start a fresh client for later calls.
+        Called by the runner from another thread when the kill switch is set."""
+        old = self._client
+        self._client = self._anthropic.Anthropic(timeout=self._timeout, max_retries=2)
+        old.close()
 
     def _thinking_off(self) -> dict | None:
         # Planner turns run without extended thinking, so no thinking blocks
