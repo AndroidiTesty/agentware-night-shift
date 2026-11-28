@@ -26,7 +26,7 @@ from .contracts import (
 from .extract import extract
 from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
-from .verify import check_value, value_in_quote, verify_quote, year_problem
+from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
 from . import outputs
 
 from .kill import stop_reason
@@ -353,8 +353,11 @@ class Runner:
         return res
 
     def _unseen(self, latest: list[RecordVersion]) -> set[str]:
-        """Records of a source read in this run that the source no longer stated."""
-        return {v.record_id for v in latest if v.source_id in self.extracted and v.record_id not in self.seen}
+        """Records of a source read in this run that the source no longer states: the model did
+        not name the fact this time, and its stored quote is no longer in the text. A fact the
+        model just did not name again, while the page still says it, is not gone."""
+        return {v.record_id for v in latest if v.source_id in self.extracted and v.record_id not in self.seen
+                and not quote_in_text(v.quote, self.texts.get(v.source_id, ""))}
 
     def _draft(self, c: Candidate, src: Source) -> RecordVersion:
         check = verify_quote(c, src)

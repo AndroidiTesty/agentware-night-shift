@@ -45,6 +45,16 @@ def _strip_edges(q: str) -> str:
     return q.strip().strip("\"'").strip().rstrip(".,;:").strip()
 
 
+def quote_in_text(quote: str, text: str) -> bool:
+    """The quote check's own matching, for a stored quote against a source read again."""
+    if not (quote or "").strip():
+        return False
+    if quote in text:
+        return True
+    nq = normalize(_strip_edges(quote))
+    return len(nq) >= MIN_QUOTE_CHARS and nq in normalize(text)
+
+
 def verify_quote(candidate: Candidate, source: Source) -> QuoteCheck:
     """Is ``candidate.quote`` present in ``source.text``?
 

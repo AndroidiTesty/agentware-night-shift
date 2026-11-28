@@ -331,6 +331,17 @@ def test_record_gone_from_the_page_is_marked_and_leaves_the_calendar(tmp_path):
     assert len(lib.records()) == 3  # kept as history, nothing removed
 
 
+def test_fact_the_model_did_not_name_again_on_an_unchanged_page_is_not_gone(tmp_path):
+    """Live run 2 on 28 Nov: the model did not extract four facts that the unchanged page still
+    stated, and the brief listed them as "Not seen in latest run". A record is gone only
+    when its quote is no longer in the source."""
+    _run_into(tmp_path, PAGE, RUN_A)
+    lib, brief, ics = _run_into(tmp_path, PAGE, RUN_B[1:])       # same page, bitsyjam not named
+    assert "## Not seen in latest run" not in brief
+    assert "2027-01-24T08:00:00+00:00" in brief.split("## Verified")[1].split(chr(10) + "## ")[0]
+    assert "BEGIN:VEVENT" in ics
+
+
 def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
     """desk watch must not send the owner the same note every run (#2348 N4)."""
     import json

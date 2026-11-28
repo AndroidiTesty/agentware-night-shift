@@ -79,13 +79,19 @@ def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
 
 
 def is_real_change(old: RecordVersion, new: RecordVersion) -> bool:
-    """A change for the owner: a different quote, a different status, or a date on another
-    day. The same words from the source with the value phrased again ("23:59:00" against
-    "23:59:59" read from one sentence, "parental" against "parent/guardian consent") is a
-    new version, not a change. The brief, the trace and the monitor use this one rule."""
+    """A change for the owner: a different status, a date on another day, or, for a value
+    that is not a date, a different quote. A date on the same day is not a change, whether
+    the model read it again with another time ("23:59:00" against "23:59:59" from one
+    sentence) or quoted another sentence of the page that states the same day ("Nov 28 Last
+    day to claim" against "Opt in by November 28"). A text value phrased again from the same
+    quote ("parental" against "parent/guardian consent") is not one either. Such a version
+    is kept and traced as reworded. The brief, the trace and the monitor use this one rule."""
+    if old.status is not new.status:
+        return True
     is_date = _day(old.value) != old.value or _day(new.value) != new.value
-    return old.quote != new.quote or old.status is not new.status or (
-        is_date and _day(old.value) != _day(new.value))
+    if is_date:
+        return _day(old.value) != _day(new.value)
+    return old.quote != new.quote
 
 
 def brief_markdown(run_id: str, latest: list[RecordVersion],

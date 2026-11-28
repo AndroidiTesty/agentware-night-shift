@@ -122,7 +122,9 @@ def test_one_rule_decides_what_is_a_change_for_brief_trace_and_monitor():
     a = draft("2026-11-30T23:59:00-08:00", "The code works until the end of November 30, Pacific time.")
     assert not is_real_change(a, replace(a, value="2026-11-30T23:59:59-08:00"))   # same sentence, same day
     assert is_real_change(a, replace(a, value="2026-12-01T23:59:00-08:00"))       # another day
-    assert is_real_change(a, replace(a, quote="Until December 1."))
+    assert not is_real_change(a, replace(a, quote="Opt in by November 30."))         # same day, other sentence
+    assert is_real_change(a, replace(a, quote="Until December 1.", value="2026-12-01"))
     assert is_real_change(a, replace(a, status=RecordStatus.DISPUTED))
     e = replace(a, field=FieldKind.ELIGIBILITY, value="parental consent", quote="Minors need consent.")
     assert not is_real_change(e, replace(e, value="parent/guardian consent"))
+    assert is_real_change(e, replace(e, quote="Minors may not enter."))           # a rule's words changed
