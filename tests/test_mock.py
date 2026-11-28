@@ -193,7 +193,10 @@ def test_date_kind_rule_reproduces_every_recorded_kind_and_ignores_names():
     assert date_kind_by_label("applications open date") == "start"
     root = FX.parents[1]
     for path in (FX / "llm" / "recorded.json", root / "recordings" / "trap_pack_live.json"):
-        for a in json.loads(path.read_text(encoding="utf-8"))["answers"]:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        if "date_kind_note" not in rec:
+            continue  # recorded after extraction tagged kinds itself: the kinds are the model's
+        for a in rec["answers"]:
             text = a["text"]
             if isinstance(text, str):
                 try:
