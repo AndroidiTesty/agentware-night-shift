@@ -1,0 +1,71 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Night Shift//Deadline Desk//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:agentware-brief:deadline:treg-credits-opt-in-deadline-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART;VALUE=DATE:20261128
+SUMMARY:Deadline: Treg credits opt-in deadline
+DESCRIPTION:"Opt in with your email on tally.so/r/db95ed by November 28." 
+ (source agentware-brief\, zone: not stated)
+END:VEVENT
+BEGIN:VEVENT
+UID:agentware-brief:deadline:project-submission-deadline-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20261130T180000Z
+SUMMARY:Deadline: project submission deadline
+DESCRIPTION:"Nov 30\, 18:00 Code freeze. Submissions due." (source agentwa
+ re-brief\, zone: All times are UTC per the timeline.)
+END:VEVENT
+BEGIN:VEVENT
+UID:agentware-brief:deadline:the-near-miss-write-ups-close-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20261207T180000Z
+SUMMARY:Deadline: The Near Miss write-ups close
+DESCRIPTION:"Dec 7\, 18:00 The Near Miss write-ups close." (source agentwa
+ re-brief\, zone: All times are UTC.)
+END:VEVENT
+BEGIN:VEVENT
+UID:itch-jams:deadline:metroidvania-month-finale-submission-deadline-v1@de
+ adline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20261216T030000Z
+SUMMARY:Deadline: Metroidvania Month Finale submission deadline
+DESCRIPTION:"Submission closes in 2026-12-16T03:00:00Z" (source itch-jams\
+ , zone: UTC (Z suffix))
+END:VEVENT
+BEGIN:VEVENT
+UID:itch-jams:deadline:month-of-horror-3-endless-ocean-submission-deadline
+ -v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20261221T085900Z
+SUMMARY:Deadline: Month of Horror #3: Endless Ocean submission deadline
+DESCRIPTION:"Submission closes in 2026-12-21T08:59:00Z" (source itch-jams\
+ , zone: UTC (Z suffix))
+END:VEVENT
+BEGIN:VEVENT
+UID:itch-jams:deadline:bitsyjam-100-submission-deadline-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20270124T075959Z
+SUMMARY:Deadline: #bitsyjam 100 submission deadline
+DESCRIPTION:"Submission closes in 2027-01-24T07:59:59Z" (source itch-jams\
+ , zone: UTC (Z suffix))
+END:VEVENT
+BEGIN:VEVENT
+UID:itch-jams:deadline:lsdjam-2026-submission-deadline-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20270301T000000Z
+SUMMARY:Deadline: LSDJAM 2026 submission deadline
+DESCRIPTION:"Submission closes in 2027-03-01T00:00:00Z" (source itch-jams\
+ , zone: UTC (Z suffix))
+END:VEVENT
+BEGIN:VEVENT
+UID:esa-lunar-x-view:deadline:competition-end-v1@deadline-desk
+DTSTAMP:20261128T072022Z
+DTSTART:20270331T000000Z
+SUMMARY:Deadline: competition end
+DESCRIPTION:"March 31\, 2027\, midnight UTC" (source esa-lunar-x-view\, zo
+ ne: UTC stated in the timeline)
+END:VEVENT
+END:VCALENDAR
