@@ -49,13 +49,13 @@ _KIND_STYLE = {
     "injection_suspected": ("INJECTION NOTICED", "bold white on red"),
     "hidden_instruction": ("HIDDEN INSTRUCTION", "bold white on red"),
     "hidden_text": ("HIDDEN TEXT", "black on bright_black"),
-    "unverified": ("UNVERIFIED", "bold black on yellow"),
+    "unverified": ("UNVERIFIED", "bold #000000 on #ffd24d"),
     "disputed": ("DISPUTED", "bold white on magenta"),
-    "changed": ("CHANGED", "bold black on cyan"),
+    "changed": ("CHANGED", "bold #000000 on #5fd7ff"),
     # a new version with the same quote, status and day: the value phrased again, no change
     "reworded": ("REWORDED", "black on bright_black"),
     "kill_switch": ("KILL SWITCH", "bold white on red"),
-    "limit": ("LIMIT", "bold black on yellow"),
+    "limit": ("LIMIT", "bold #000000 on #ffd24d"),
     "human_input": ("HUMAN INPUT", "bold black on white"),
 }
 _STATUS_STYLE = {"ok": "green", "error": "red", "blocked": "bold red", "cancelled": "bold red",
