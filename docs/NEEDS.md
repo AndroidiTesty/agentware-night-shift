@@ -91,7 +91,7 @@ file decides; nobody edits `contracts.py` except builder A.
   answers change, re-record: `desk_live.py run --mock --live-planner --record recordings/mock_planner.json`.
 - C/Tom: `recordings/trap_pack_live.json` is a live planner run over the Trap Pack (plan and extract
   answers). `desk trap tests/trap_pack/inputs --answers recordings/trap_pack_live.json` replays it offline.
-  The live run's sandbox is in `tests/trap_pack/run/` (not committed; Karel decides).
+  The live run's sandbox is committed as `tests/trap_pack/run_live/` (re-run live on 28 Nov); `tests/trap_pack/run/` is the git-ignored default of `desk trap`.
 - C (optional): `te.appended(run_id, stored, call)` is called with the `called` event; the runner
   falls back to two arguments while `trace_events` does not take it.
 7. **Done (B, round 4): show notes beside a record.** Since `merge_drafts` round 3 a candidate

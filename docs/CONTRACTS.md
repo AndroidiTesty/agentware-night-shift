@@ -47,8 +47,12 @@ kind, or else the same quote shape (numbers and month names masked, so a moved d
 found). The id goes in `Candidate.record_key`. Several candidates with the same
 `record_id` and different values in one run become one version with status `disputed`
 and all candidates in `alternatives`, plus a question in `questions/<run_id>.md`.
-A record of a source that was extracted in this run but no longer states it is listed in
-the brief under "Not seen in latest run" and left out of the calendar and the note.
+A record of a source that was extracted in this run but no longer states it (the model did
+not name it again and its stored quote is no longer in the text, `verify.quote_in_text`) is
+listed in the brief under "Not seen in latest run" and left out of the calendar and the note.
+`outputs.is_real_change(old, new)` decides for the brief, the trace and the monitor whether a
+new version is a change: another status, a date on another day, or a text value whose quote
+is neither the old one nor a longer or shorter cut of it. Anything else is `reworded`.
 `date_kind` (`deadline`, `start`, `period`, `offer`, `event`; `None` for records stored
 before it existed) decides what is a deadline: only `deadline` is.
 `RecordStatus.SKIPPED`: the quote passed the check but the planner skipped the candidate;

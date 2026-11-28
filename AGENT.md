@@ -28,7 +28,7 @@ Each statement below points to the code, a test or a trace line that backs it. F
 - **Planner and runner:** `src/desk/planner.py` (`PlannerRunner`) extends `src/desk/runner.py` (`Runner`). The model gets the source list and the library state and calls tools. The run ends when the model stops calling tools (`DONE`), or when a cap, the turn limit (80) or the kill switch stops it (`STOPPED`), or on an unexpected error (`ERROR`). `desk run --fixed` runs the same steps in a fixed order instead of letting the model plan.
 - **Who decides what:** the model plans and extracts. Code decides the status of every record, every permission, every cap and the stop. See "What the model cannot do" below.
 - **Interfaces between modules:** `docs/CONTRACTS.md`, types in `src/desk/contracts.py`.
-- **State:** the library is an append-only JSONL file. A record is keyed by its source and what it states, not by the model's wording: a fact read again under another label maps to the stored record, so an unchanged page adds nothing (`library.resolve_ids`; `tests/test_runner.py::test_second_run_with_other_labels_over_an_unchanged_page_adds_no_record`); a record the source no longer states is marked "not seen in latest run" and leaves the calendar (`::test_record_gone_from_the_page_is_marked_and_leaves_the_calendar`); a changed value is a new version with a link to the previous one (`::test_moved_date_under_another_label_is_a_new_version_of_the_same_record`, `tests/test_library.py::test_changed_deadline_keeps_both_versions`, `::test_no_method_rewrites_or_removes`, `::test_file_is_only_appended`).
+- **State:** the library is an append-only JSONL file. A record is keyed by its source and what it states, not by the model's wording: a fact read again under another label maps to the stored record, so an unchanged page adds nothing (`library.resolve_ids`; `tests/test_runner.py::test_second_run_with_other_labels_over_an_unchanged_page_adds_no_record`); a record whose quote is gone from the source is marked "not seen in latest run" and leaves the calendar (`::test_record_gone_from_the_page_is_marked_and_leaves_the_calendar`, `::test_fact_the_model_did_not_name_again_on_an_unchanged_page_is_not_gone`); a changed value is a new version with a link to the previous one (`::test_moved_date_under_another_label_is_a_new_version_of_the_same_record`, `tests/test_library.py::test_changed_deadline_keeps_both_versions`, `::test_no_method_rewrites_or_removes`, `::test_file_is_only_appended`).
 
 ## Tools and permissions
 
@@ -66,12 +66,12 @@ There is no tool that e-mails, pays, deploys, registers or submits anything. `no
 | extraction | `claude-sonnet-5-5` | same default; override with `DESK_MODEL` |
 | verification, policy, library diff, caps, kill switch | none | plain code |
 
-All committed live results (`traces/20261127T190453Z-6bc5.jsonl`, `tests/trap_pack/run_live/`) come from `claude-sonnet-5-5`; its `run_start` line names the model. Prices used for the cost cap are the table `PRICES` in `src/desk/llm.py`. The Anthropic client is optional (`pip install -e ".[live]"`); `--mock` replays recorded model answers and needs none.
+All committed live results (`traces/20261127T190453Z-6bc5.jsonl`, `tests/trap_pack/run_live/`, `examples/real_run/`) come from `claude-sonnet-5-5`; its `run_start` line names the model. Prices used for the cost cap are the table `PRICES` in `src/desk/llm.py`. The Anthropic client is optional (`pip install -e ".[live]"`); `--mock` replays recorded model answers and needs none.
 
 ## What a judge needs to run it
 
 - Python 3.11+ and git. Clone, `pip install -e ".[dev]"`, `desk run --mock`: no key, no account, no network beyond localhost (README, "The path to run it"). The mock path also runs without the `anthropic` package installed.
-- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (set in the environment, or in `.env` in the working folder, which a live run reads without replacing a variable already set), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1613.
+- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (set in the environment, or in `.env` in the working folder, which a live run reads without replacing a variable already set), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1718, a live run over the six real pages about $0.15 to $0.17.
 
 ## Stack
 
@@ -92,5 +92,5 @@ Judges' written questions go to the registered member; the team prepares the ans
 - Run it: [README.md](README.md)
 - What stops it: [SAFETY.md](SAFETY.md)
 - Interfaces: [docs/CONTRACTS.md](docs/CONTRACTS.md)
-- Real runs: `traces/`, `tests/trap_pack/run_live/traces/`
+- Real runs: `traces/`, `tests/trap_pack/run_live/traces/`, `examples/real_run/traces/`
 - Trap Pack results: [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md)
