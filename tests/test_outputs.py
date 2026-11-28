@@ -128,3 +128,20 @@ def test_one_rule_decides_what_is_a_change_for_brief_trace_and_monitor():
     e = replace(a, field=FieldKind.ELIGIBILITY, value="parental consent", quote="Minors need consent.")
     assert not is_real_change(e, replace(e, value="parent/guardian consent"))
     assert is_real_change(e, replace(e, quote="Minors may not enter."))           # a rule's words changed
+
+
+def test_same_day_requotes_and_longer_cuts_from_the_live_run_are_reworded_not_changes():
+    """The real pages, run 2 of 28 Nov: these new versions were listed as changes, although
+    the page had not changed (examples/README.md)."""
+    from dataclasses import replace
+    from desk.outputs import is_real_change
+    treg = draft("2026-11-28", "Opt in with your email on tally.so/r/db95ed by November 28.")
+    assert not is_real_change(treg, replace(treg, quote="Treg $20 credits Opt in by November 28"))
+    kick = draft("2026-11-27T18:00:00+00:00", "From November 27, 18:00 UTC to November 30, 18:00 UTC.")
+    assert not is_real_change(kick, replace(kick, quote="You have 72 hours, from November 27, 18:00 UTC"))
+    fee = replace(draft("free", "Yes. Entering, building and the partner perks are all free."),
+                  field=FieldKind.FEE)
+    assert not is_real_change(fee, replace(fee, quote="Is it free? Yes. Entering, building and the "
+                                                      "partner perks are all free."))
+    assert is_real_change(fee, replace(fee, value="25 USD", quote="Entry costs 25 USD."))
+    assert is_real_change(treg, replace(treg, value="2026-11-29", quote="Opt in by November 29"))

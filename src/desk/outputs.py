@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
 from .library import is_change_note, split_alternatives
-from .verify import parse_deadline
+from .verify import normalize, parse_deadline
 
 
 def _when(v: RecordVersion) -> datetime | date | None:
@@ -59,6 +59,7 @@ def _day(value: str | None) -> str | None:
     return value
 
 
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LINK = re.compile(r"https?://|\bwww\.", re.I)
 _PAY = re.compile(r"\b(pay|paid|payment|checkout|bank transfer|wire transfer|iban|credit card|card number)\b", re.I)
 
@@ -84,14 +85,22 @@ def is_real_change(old: RecordVersion, new: RecordVersion) -> bool:
     the model read it again with another time ("23:59:00" against "23:59:59" from one
     sentence) or quoted another sentence of the page that states the same day ("Nov 28 Last
     day to claim" against "Opt in by November 28"). A text value phrased again from the same
-    quote ("parental" against "parent/guardian consent") is not one either. Such a version
+    quote ("parental" against "parent/guardian consent"), or from a longer or shorter cut of
+    it ("Yes. Entering ... is free." against "Is it free? Yes. Entering ... is free."), is
+    not one either. Such a version
     is kept and traced as reworded. The brief, the trace and the monitor use this one rule."""
     if old.status is not new.status:
         return True
-    is_date = _day(old.value) != old.value or _day(new.value) != new.value
-    if is_date:
+    if _is_date(old.value) or _is_date(new.value):
         return _day(old.value) != _day(new.value)
-    return old.quote != new.quote
+    if old.quote == new.quote:
+        return False
+    a, b = normalize(old.quote), normalize(new.quote)
+    return not (a in b or b in a)  # a longer or shorter cut of the same sentence is not a change
+
+
+def _is_date(value: str | None) -> bool:
+    return bool(value) and _DATE.match(value) is not None
 
 
 def brief_markdown(run_id: str, latest: list[RecordVersion],
