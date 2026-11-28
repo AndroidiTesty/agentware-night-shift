@@ -51,12 +51,15 @@ A record of a source that was extracted in this run but no longer states it is l
 the brief under "Not seen in latest run" and left out of the calendar and the note.
 `date_kind` (`deadline`, `start`, `period`, `offer`, `event`; `None` for records stored
 before it existed) decides what is a deadline: only `deadline` is.
+`RecordStatus.SKIPPED`: the quote passed the check but the planner skipped the candidate;
+the reason starts with "skipped by planner:". Such a record is listed in the brief apart and
+never reaches the calendar or the note (both take `verified`, the note also `disputed`).
 
 ## Planner mode (default for live runs)
 
 `desk.planner.PlannerRunner` extends `Runner`. The model gets the source list and the
 library state and calls tools itself: `fetch`, `read_file`, `extract`, `verify_quote`,
-`library_write`, `ask_question`, `brief_write`, `notify_owner`. Each tool call passes
+`skip`, `library_write`, `ask_question`, `brief_write`, `notify_owner`. Each tool call passes
 `stop_reason(kill, limits)` first and is charged one step; every action inside a tool goes
 through `Policy.check`. Tools take source ids from the list, never free URLs or paths.
 The run ends when the model stops calling tools (DONE), or on a cap or the kill switch

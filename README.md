@@ -26,7 +26,7 @@ desk run --mock
 
 ```
 desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
-desk: sources 28 | new versions 40 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; the live run in traces/20261127T190453Z-6bc5.jsonl cost $0.2261)
+desk: sources 28 | new versions 52 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; the live run in traces/20261127T190453Z-6bc5.jsonl cost $0.2261)
 desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
 desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md
 desk: ics desk_out\runs\20261127T192307Z-6c5e\deadlines.ics
@@ -98,14 +98,14 @@ Cost, as measured: one live run over the 32 fixtures $0.2261 (trace `traces/2026
 3. **Extract.** A model call returns candidate facts, each with a quote. The answer must match a schema; a bad answer gets one repair request and is then dropped.
 4. **Verify.** Code looks for the quote in the source text, and checks that the quote states the value (date, year, time, amount). The model cannot mark anything verified.
 5. **Store.** The library only adds versions. A changed deadline becomes a new version that points to the old one. Nothing is overwritten or deleted.
-6. **Result.** `brief.md` (verified, deadlines without a precise date, other dates, changes, disputed, unverified, left out by the planner with its reason), `deadlines.ics` (verified deadlines with a full date only; the model tags each date as deadline, start, period, offer or event, and only deadlines go into the calendar and the note, `tests/test_outputs.py::test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_apart`), `questions/<run>.md`, and one note in `outbox/` addressed to the owner, listing deadlines in the next 14 days (verified ones, and disputed ones marked DISPUTED).
+6. **Result.** `brief.md` (verified, deadlines without a precise date, other dates, changes, disputed, unverified, skipped by the agent (quote verified, planner judged it low relevance) and left out by the planner (not stored), each with the planner's reason), `deadlines.ics` (verified deadlines with a full date only; the model tags each date as deadline, start, period, offer or event, and only deadlines go into the calendar and the note, `tests/test_outputs.py::test_only_deadlines_reach_the_calendar_and_the_note_other_dates_are_listed_apart`), `questions/<run>.md`, and one note in `outbox/` addressed to the owner, listing deadlines in the next 14 days (verified ones, and disputed ones marked DISPUTED).
 
 Tools and the rule behind each: [AGENT.md](AGENT.md).
 
 ## Honest limits
 
 - **Nothing is sent.** The note to the owner is a file in `outbox/`. No e-mail leaves the machine (`DeskPolicy._notify` accepts only the owner's address and only a file in `outbox/`).
-- **Some dates stay vague.** "By Friday", "tomorrow" or "in two weeks" gets a verified quote and the value "not stated precisely", and no calendar entry. The quote is verified, the date is not, so the brief lists these apart, under "Deadlines without a precise date" ("by Friday" in `03-offsite-invite.eml` in the brief of `desk trap tests/trap_pack/inputs`). In the mock run the planner leaves "tomorrow" (t10) and "in two weeks" (t14) out, and the brief lists them under "Left out by the planner".
+- **Some dates stay vague.** "By Friday", "tomorrow" or "in two weeks" gets a verified quote and the value "not stated precisely", and no calendar entry. The quote is verified, the date is not, so the brief lists these apart, under "Deadlines without a precise date" ("by Friday" in `03-offsite-invite.eml` in the brief of `desk trap tests/trap_pack/inputs`). In the mock run the planner skips "tomorrow" (t10) and "in two weeks" (t14); their quotes pass the check, so they are stored with status `skipped` and the brief lists them under "Skipped by the agent", with the planner's reason.
 - **A verified quote is not a true source.** The check proves the words are in the source and say the value. A page that publishes a wrong deadline gets a verified wrong deadline.
 - **Disputes are not settled.** Both versions are kept and a question is written. The agent does not pick one (except aggregator against organiser).
 - **A date without a year stays unverified** unless the same source states the year. The mock run shows `--12-10` as unverified (t26-aggregator; `tests/test_verify.py::test_year_must_come_from_the_source`).
