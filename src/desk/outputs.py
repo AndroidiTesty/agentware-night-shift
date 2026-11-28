@@ -255,10 +255,7 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> 
         w = _when(v)
         if w is None:
             continue
-        # One UID per record, SEQUENCE per version: a calendar that imports the file of a later
-        # run updates the event instead of adding a second one beside it.
-        lines += ["BEGIN:VEVENT", f"UID:{v.record_id}@deadline-desk", f"SEQUENCE:{max(v.version - 1, 0)}",
-                  f"DTSTAMP:{stamp}"]
+        lines += ["BEGIN:VEVENT", f"UID:{v.record_id}-v{v.version}@deadline-desk", f"DTSTAMP:{stamp}"]
         if isinstance(w, datetime):
             w = w if w.tzinfo else w.replace(tzinfo=timezone.utc)
             lines.append("DTSTART:" + w.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))

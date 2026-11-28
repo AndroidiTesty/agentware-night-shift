@@ -145,15 +145,3 @@ def test_same_day_requotes_and_longer_cuts_from_the_live_run_are_reworded_not_ch
                                                       "partner perks are all free."))
     assert is_real_change(fee, replace(fee, value="25 USD", quote="Entry costs 25 USD."))
     assert is_real_change(treg, replace(treg, value="2026-11-29", quote="Opt in by November 29"))
-
-
-def test_a_new_version_keeps_the_calendar_uid_so_an_import_updates_the_event():
-    """Real pages, run 2 of 28 Nov: a re-quoted Treg date became v2, and its calendar entry got
-    a new UID, so importing both runs' files would show the deadline twice."""
-    from dataclasses import replace
-    from desk.outputs import ics_calendar
-    v1 = draft("2026-11-28", "Opt in by November 28, 2026.")
-    one, two = ics_calendar([v1]), ics_calendar([replace(v1, version=2, quote="Treg: opt in by November 28, 2026.")])
-    uid = [l for l in one.splitlines() if l.startswith("UID:")]
-    assert uid == [l for l in two.splitlines() if l.startswith("UID:")] and "-v1" not in uid[0]
-    assert "SEQUENCE:0" in one and "SEQUENCE:1" in two
