@@ -419,3 +419,15 @@ def test_cli_says_what_code_did_next_to_the_planners_words(tmp_path, capsys):
     assert notes and f"note to the owner written (outbox/{notes[0].name})" in line
     assert "recorded in an earlier live run" in line
     assert "tests/trap_pack/run_live/traces/" in out and "$0.1718" in out   # the trap's own live cost
+
+
+def test_console_with_a_narrow_code_page_prints_a_pound_sign_without_crashing():
+    """desk replay of the Trap Pack trace crashed on '£' when stdout was a cp1250 pipe."""
+    import io
+    from desk.cli import safe_console
+    raw = io.BytesIO()
+    out = io.TextIOWrapper(raw, encoding="cp1250")
+    safe_console(out)
+    print("Free delivery over £50.", file=out)
+    out.flush()
+    assert raw.getvalue().decode("cp1250").startswith("Free delivery over ?50.")

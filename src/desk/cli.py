@@ -375,7 +375,18 @@ def _run_args(r: argparse.ArgumentParser) -> None:
     _common(r)
 
 
+def safe_console(*streams) -> None:
+    """A pound sign or an accent in a quote must not crash the run when the console or a
+    pipe uses a narrow code page (cp1250 on a Czech Windows): unknown characters print as '?'."""
+    for st in streams or (sys.stdout, sys.stderr):
+        try:
+            st.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    safe_console()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "replay":
         from .replay import main as replay_main
