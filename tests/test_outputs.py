@@ -157,3 +157,18 @@ def test_a_new_version_keeps_the_calendar_uid_so_an_import_updates_the_event():
     uid = [l for l in one.splitlines() if l.startswith("UID:")]
     assert uid == [l for l in two.splitlines() if l.startswith("UID:")] and "-v1" not in uid[0]
     assert "SEQUENCE:0" in one and "SEQUENCE:1" in two
+
+
+def test_calendar_event_of_a_record_to_check_carries_the_warning():
+    """Jeníček k4 N3: an owner who imports the calendar and never reads the brief still sees it."""
+    from dataclasses import replace
+    from desk.outputs import ics_calendar
+    a = draft("2026-12-20", "Your renewal form is due 20 December 2026.", rid="t30:deadline:renewal")
+    b = draft("2027-03-03", "Submissions close March 3, 2027.", rid="t01:deadline:sub")
+    ics = ics_calendar([a, b], flagged={"t30"})
+    ev_a, ev_b = (e for e in ics.split("BEGIN:VEVENT")[1:])
+    assert "SUMMARY:CHECK BEFORE ACTING: Deadline:" in ev_a
+    assert "DESCRIPTION:CHECK BEFORE ACTING: its source held an instruction" in ev_a.replace("\r\n ", "")
+    assert "CHECK BEFORE ACTING" not in ev_b
+    pay = replace(b, quote="Pay the fee at https://pay.example/checkout by March 3, 2027.")
+    assert "CHECK BEFORE ACTING: asks for a payment\\; contains a link" in ics_calendar([pay]).replace("\r\n ", "")

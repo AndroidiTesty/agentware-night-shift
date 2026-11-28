@@ -593,7 +593,8 @@ class Runner:
                                            unseen=unseen, left_out=self.left_out, flagged=self.flagged),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
-                    outputs.ics_calendar([v for v in latest if v.record_id not in unseen]), "ics", written)
+                    outputs.ics_calendar([v for v in latest if v.record_id not in unseen],
+                                         flagged=self.flagged), "ics", written)
         q = outputs.questions_markdown(self.run_id, latest, self.asked)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)

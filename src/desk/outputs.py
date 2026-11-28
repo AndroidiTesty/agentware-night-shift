@@ -245,7 +245,8 @@ def _fold(line: str) -> str:
     return "\r\n ".join(parts)
 
 
-def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> str:
+def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
+                 flagged: Collection[str] = ()) -> str:
     stamp = (stamp or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Night Shift//Deadline Desk//EN",
              "CALSCALE:GREGORIAN"]
@@ -264,9 +265,11 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None) -> 
             lines.append("DTSTART:" + w.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
         else:
             lines.append("DTSTART;VALUE=DATE:" + w.strftime("%Y%m%d"))
-        lines.append("SUMMARY:" + _ics_text(f"Deadline: {v.label}"))
-        lines.append("DESCRIPTION:" + _ics_text(f"\"{v.quote}\" (source {v.source_id}, "
-                                                f"zone: {v.zone_note})"))
+        warn = act_warning(v, flagged)  # the same warning as in the brief and the note
+        lines.append("SUMMARY:" + _ics_text(("CHECK BEFORE ACTING: " if warn else "") + f"Deadline: {v.label}"))
+        lines.append("DESCRIPTION:" + _ics_text((f"CHECK BEFORE ACTING: {warn}. Desk paid, sent and opened "
+                                                 "nothing; check with the organiser first. " if warn else "")
+                                                + f"\"{v.quote}\" (source {v.source_id}, zone: {v.zone_note})"))
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(l) for l in lines) + "\r\n"
