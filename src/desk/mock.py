@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -59,6 +60,10 @@ class Sandbox:
     mode_label: str = MODE_LABEL
     allowed_hosts: set[str] = field(default_factory=set)
     fit: Any = None  # desk.fit.FitRules from the fixture list's "fit" (an invented small firm's limits)
+    # past awards: the local stand-in for ted.europa.eu and for the TED Search API
+    ted_hosts: frozenset[str] = frozenset()
+    ted_api: str = ""
+    ted_recorded_on: date | None = None  # the recorded answers' day: the 24-month window ends there
 
     @property
     def base_url(self) -> str:
@@ -84,6 +89,14 @@ def recording_label(root: Path = FIXTURES) -> str:
     return (f"{MODE_LABEL} (extraction answers recorded in a live {d.get('recorded_model', '')} "
             f"run on {d['recorded_on']}, whose extraction calls cost "
             f"${float(d.get('live_cost_usd', 0)):.4f}; this run calls no model)")
+
+
+def _ted_recorded_on(root: Path) -> date | None:
+    try:
+        d = json.loads((root / "ted" / "recorded.json").read_text(encoding="utf-8"))
+        return date.fromisoformat(d["recorded_on"])
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 @contextmanager
@@ -117,6 +130,8 @@ def sandbox(*, root: Path = FIXTURES, port: int = 0, slow_s: float = 25.0,
         label = recording_label(root) + (f" | day {round}" if round > 1 else "")
         from .fit import load_fit
         yield Sandbox(server=srv, sources=sources, llm=llm, root=root, allowed_hosts=hosts,
-                      mode_label=label, fit=load_fit(root / "sources.json"))
+                      mode_label=label, fit=load_fit(root / "sources.json"),
+                      ted_hosts=frozenset(hosts), ted_api=srv.ted_api,
+                      ted_recorded_on=_ted_recorded_on(root))
     finally:
         srv.stop()

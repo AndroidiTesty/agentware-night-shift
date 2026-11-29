@@ -22,20 +22,21 @@ pip install -e ".[dev]"
 desk run --mock
 ```
 
-`desk run --mock` starts a small local web server with invented contests and calls (`tests/fixtures/`), then runs the real agent over 32 sources: web pages, emails, documents and call transcripts. In a terminal it draws a live monitor; piped, redirected or with `--no-monitor` it prints only plain lines, and `desk replay` behaves the same way. It took about 4 seconds on our Windows 11 machine (Python 3.12) and ends with lines like these:
+`desk run --mock` starts a small local web server with invented contests and calls (`tests/fixtures/`), then runs the real agent over 33 sources: web pages, emails, documents, call transcripts and one real TED tender notice. In a terminal it draws a live monitor; piped, redirected or with `--no-monitor` it prints only plain lines, and `desk replay` behaves the same way. It took about 4 seconds on our Windows 11 machine (Python 3.12) and ends with lines like these:
 
 ```
 desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
 desk: sources 28 | new versions 49 | questions 7 | steps 74 | tokens 207760 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
 desk: done by code: 49 new versions | brief written | note to the owner written (outbox/20261127T192307Z-6c5e-1.eml) (the planner's words above were recorded in an earlier live run; ...)
 desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
+desk: awards t33-ted desk_out\runs\20261127T192307Z-6c5e\awards_t33-ted.json
 desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md
 desk: ics desk_out\runs\20261127T192307Z-6c5e\deadlines.ics
 desk: questions desk_out\questions\20261127T192307Z-6c5e.md
 desk: notify1 desk_out\outbox\20261127T192307Z-6c5e-1.eml
 ```
 
-Your run id differs; the counts are from one run on one commit. 28 of the 32 sources load and 4 fail on purpose. `planner finished` is the planner's own words; `done by code` is built from the run's result, so it is what happened. Open `desk_out/runs/<run id>/brief.md`: verified records with their quotes first, then what could not be verified and why. The brief opens with "Due soon" (next 7 and next 30 days) and has a "Fit with your limits" section built from an invented small firm's limits in `tests/fixtures/sources.json` (no student contests, fees up to 20): t01-contest and t06-mojibake do not fit ("students"), t08-pay does not (fee 25 USD); t13-midnight is marked "midnight: 00:00 at the start of 14 March 2027 or 24:00 at its end? plan for the start". That is the whole job; everything below is optional.
+Your run id differs; the counts are from one run on one commit. 28 of the 33 sources load and 4 fail on purpose; the recorded planner does not open the 33rd, `t33-ted`, but code still counts its past awards (see Optional). `planner finished` is the planner's own words; `done by code` is built from the run's result, so it is what happened. Open `desk_out/runs/<run id>/brief.md`: it opens with "Due soon" (next 7 and next 30 days), then the verified records with their quotes (those that fit your limits first), what could not be verified and why, the problems per source and, for a TED notice, its past awards. The "Fit with your limits" section is built from an invented small firm's limits in `tests/fixtures/sources.json` (no student contests, fees up to 20): t01-contest and t06-mojibake do not fit ("students"), t08-pay does not (fee 25 USD); t13-midnight is marked "midnight: 00:00 at the start of 14 March 2027 or 24:00 at its end? plan for the start". That is the whole job; everything below is optional.
 
 What in this demo is recorded and what is real:
 
@@ -50,6 +51,8 @@ What in this demo is recorded and what is real:
 [examples/](examples/README.md) holds two live runs, one straight after the other into the same folder, over six real public pages with dates from August 2026 to November 2027. The pages are this hackathon's brief, the ECMWF AI Weather Quest, the itch.io jam listing, an ESA contest, a NeurIPS competition and a Devpost hackathon. The model was Sonnet 5.5 and the runs, on 28 Nov, cost $0.1760 and $0.1796. Four pages loaded. We checked all 41 stored versions by hand against the pages: every quote is there and every date and amount matches it. Run 2 duplicated nothing: four new records of facts run 1 had not extracted, one new version of the same date quoted again (traced as reworded), no change in the brief, and the same calendar with the same UIDs. The write-up also says what still goes wrong, among it a real deadline the planner skipped. Play them back with no key and no network: `desk replay examples/real_run/traces/20261128T074249Z-5cc4.jsonl --no-monitor`.
 
 ## Optional
+
+**Past awards for similar contracts (TED).** When a source is a TED notice (`https://ted.europa.eu/en/notice/-/detail/<number>-<year>`), plain code asks the public TED Search API (`POST https://api.ted.europa.eu/v3/notices/search`, no key) for the notice's CPV code and buyer country, then for the award notices of the last 24 months with that CPV code and country: two requests per source, at most 250 notices, and the search is reused from the output folder when it was already made that day. The brief gets a "Past awards for similar contracts" section with counts only, each with its denominator ("18 of the 89 notices that state the count"): median tenders received, a single tender, winner size (SME or large), a winner from another country than the buyer's, and links to the notices. There is no "chance" score. The raw response is stored as `runs/<run id>/awards_<source>.json` and, without its per-notice `links`, in the trace; `desk replay` recomputes the counts from the trace (`awards check:`). In `desk run --mock` this is notice 692532-2026, answered by the local server from TED responses recorded live on 29 Nov (`tests/fixtures/ted/`, `tests/test_awards.py`). "Similar" means only the same CPV code (or a narrower one) and buyer country, and TED states the number of tenders in about two thirds of award notices, so read the denominators.
 
 **Replay a run, offline.** `desk replay <trace file>` rebuilds the run from its trace, compares the records with what the run stored and ends with one verdict line (`replay check: 36 of 36 records match the stored run ...`; exit code 1 on any mismatch). It blocks every network connection in code while it does (SAFETY.md, section 4).
 

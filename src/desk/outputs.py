@@ -294,7 +294,8 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
                    issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
                    today: date | None = None, texts: Mapping[str, str] | None = None,
-                   fits: Mapping[str, "Fit"] | None = None, fit_rules=None) -> str:
+                   fits: Mapping[str, "Fit"] | None = None, fit_rules=None,
+                   awards: Sequence[Mapping] | None = None) -> str:
     issues = issues or {}
     fits = fits or {}
     texts = texts or {}
@@ -404,6 +405,13 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                 "them on; the trace lines named hold them.", ""]
         for sid in sorted(issues):
             out += issue_lines(sid, issues[sid])
+    # past awards per TED source: after the problems, before history and skipped sources
+    if awards:
+        from .awards import brief_section
+
+        out += [""] + brief_section(list(awards))
+        while out and out[-1] == "":
+            out.pop()
     if gone:
         out += ["", "## Not seen in latest run", "",
                 "These records come from a source read in this run that no longer states them. "

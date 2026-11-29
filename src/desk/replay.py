@@ -298,6 +298,26 @@ def replay_check(report: ReplayReport) -> tuple[bool, list[str]]:
     return False, [f"replay check: MISMATCH, {n} records rebuilt but the run's run_end counts {want}"]
 
 
+def awards_check(events: list[TraceEvent]) -> tuple[bool, list[str]]:
+    """Past-award counts recomputed offline from the TED response the trace holds.
+
+    Each ``got`` of ``ted_search`` with counts carries the response it was counted from;
+    ``desk.awards.award_stats`` must give the same counts again. No lines when the run
+    searched nothing."""
+    from .awards import award_stats
+
+    blocks = [e for e in events if e.type == EventType.GOT and e.tool == "ted_search"
+              and "counts" in e.data and isinstance(e.data.get("response"), dict)]
+    if not blocks:
+        return True, []
+    bad = [e for e in blocks
+           if award_stats(e.data["response"].get("notices") or [], e.data.get("buyer_country", ""),
+                          exclude=e.data.get("exclude")) != e.data["counts"]]
+    head = (f"awards check: {len(blocks) - len(bad)} of {len(blocks)} past-award count block(s) "
+            "recompute from the TED response in the trace")
+    return not bad, [head] + [f"  mismatch: seq {e.seq} ({e.data.get('source_id', '')})" for e in bad]
+
+
 # ------------------------------------------------------------ CLI
 
 
@@ -332,9 +352,10 @@ def main(argv: list[str] | None = None) -> int:
     for v in report.records:
         print(f"  {v.record_id} v{v.version} · {v.status} · {v.value!s} · \"{te.excerpt(v.quote, 70)}\"")
     ok, lines = replay_check(report)
-    for line in lines:
+    a_ok, a_lines = awards_check(read_trace(path))
+    for line in lines + a_lines:
         print(line)
-    return 0 if ok else 1
+    return 0 if ok and a_ok else 1
 
 
 if __name__ == "__main__":

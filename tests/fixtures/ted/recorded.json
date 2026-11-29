@@ -1,0 +1,2 @@
+{"recorded_on": "2026-11-29",
+ "_note": "lookup_*.json and awards_*.json are TED Search API v3 answers recorded live on this day (POST https://api.ted.europa.eu/v3/notices/search, no key), byte for byte. The mock server serves them for the same queries. notice_*.html is a stand-in page written by hand from the notice's API record; the real page is https://ted.europa.eu/en/notice/-/detail/692532-2026."}
