@@ -17,3 +17,5 @@ tests/trap_pack/run/
 !tests/trap_pack/run_live/questions/
 !tests/trap_pack/run_live2/library/
 !tests/trap_pack/run_live2/questions/
+!tests/trap_pack/run_live3/library/
+!tests/trap_pack/run_live3/questions/
