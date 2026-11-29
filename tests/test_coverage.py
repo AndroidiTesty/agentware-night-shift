@@ -11,6 +11,7 @@ from desk.limits import RunLimits
 from desk.mock import sandbox
 from desk.mock_llm import MockLLM
 from desk.planner import PlannerRunner
+from desk import clock
 from desk.policy import DeskPolicy
 from desk.runner import Runner
 from desk.trace import MemoryTraceSink
@@ -103,7 +104,7 @@ def test_records_of_a_source_now_gone_are_not_shown_verified(tmp_path):
         r2, trace = build(Runner, specs, sb.llm, tmp_path, run_id="20270101T000001Z-0002")
         r2.fetcher = _Gone()
         res = r2.run()
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = clock.today().isoformat()
     brief = open(res.outputs["brief"], encoding="utf-8").read()
     ics = open(res.outputs["ics"], encoding="utf-8").read()
     assert "BEGIN:VEVENT" not in ics
