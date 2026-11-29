@@ -77,6 +77,7 @@ def _run(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 3
     notes: list[str] = []
+    fit_rules = None
     planner_llm = None
     use_planner = not args.fixed
     with ExitStack() as stack:
@@ -114,6 +115,7 @@ def _run(args: argparse.Namespace) -> int:
                                                  kill_switch=kill,
                                                  llm_delay_s=1.5 if args.slow else 0.0))
                 specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
+                fit_rules = sb.fit
                 notes.append(f"{sb.mode_label} | fixture server {sb.base_url}")
                 if args.live_planner:
                     planner_llm = _live_client("DESK_PLANNER_MODEL")
@@ -133,6 +135,12 @@ def _run(args: argparse.Namespace) -> int:
                     print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
                     return 2
                 specs, owner = load_sources_file(Path(args.sources))
+                from .fit import load_fit
+                try:
+                    fit_rules = load_fit(Path(args.sources))
+                except (ValueError, OSError) as exc:
+                    print(f"desk: {exc}", file=sys.stderr)
+                    return 2
                 llm, mode = _live_client(), "live"
                 planner_llm = _live_client("DESK_PLANNER_MODEL")
         except LLMError as exc:
@@ -156,7 +164,7 @@ def _run(args: argparse.Namespace) -> int:
                                                    roots=(Path.cwd(), out)))
         common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
                       limits=limits, out_dir=out, run_id=run_id, mode=mode,
-                      trigger=getattr(args, "trigger", "manual"))
+                      trigger=getattr(args, "trigger", "manual"), fit=fit_rules)
         runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
         if use_planner and hasattr(planner_llm, "bind"):
             planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates

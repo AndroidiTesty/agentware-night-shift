@@ -116,7 +116,31 @@ _ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", 
              "thirty-first"]
 _YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")
 _HHMM = re.compile(r"(?<!\d)([01]?\d|2[0-3])[:.h]([0-5]\d)(?!\d)")
-_AMOUNT = re.compile(r"\d+(?:[.,]\d+)?")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def number_readings(token: str) -> set[float]:
+    """The values a written number can have: ``12.50`` -> {12.5}, ``1,234.56`` -> {1234.56},
+    ``1.234.567`` -> {1234567}, and the ambiguous ``1.234`` / ``1,234`` -> {1.234, 1234}."""
+    t = token.strip()
+    seps = re.findall(r"[.,]", t)
+    if not seps:
+        return {float(t)}
+    if len(set(seps)) == 2:  # both marks: the last one is the decimal mark
+        dec = seps[-1]
+        grp = "," if dec == "." else "."
+        if t.count(dec) == 1:
+            return {float(t.replace(grp, "").replace(dec, "."))}
+        return {float(re.sub(r"[.,]", "", t))}
+    sep = seps[0]
+    parts = t.split(sep)
+    if len(parts) > 2:  # 1.234.567: groups of thousands
+        if all(len(p) == 3 for p in parts[1:]):
+            return {float("".join(parts))}
+        return {float(f"{parts[0]}.{parts[1]}")}
+    if len(parts[1]) == 3 and 1 <= len(parts[0]) <= 3 and parts[0] != "0":
+        return {float(f"{parts[0]}.{parts[1]}"), float(parts[0] + parts[1])}
+    return {float(f"{parts[0]}.{parts[1]}")}
 
 
 def _date_in_quote(d: date, q: str) -> bool:
@@ -164,14 +188,16 @@ def value_in_quote(candidate: Candidate) -> str | None:
         return None
     if candidate.field is FieldKind.FEE:
         v = normalize(candidate.value)
-        nums = [n.replace(",", ".") for n in _AMOUNT.findall(v)]
+        nums = [number_readings(n) for n in _NUMBER.findall(v)]
         if not nums:
             return None
-        if all(float(n) == 0 for n in nums):
+        if all(r == {0.0} for r in nums):
             return None if re.search(r"\bfree\b|\bno (?:entry )?fee\b|(?<!\d)0(?:[.,]0+)?(?!\d)", q) \
                 else "value not in quote: amount"
-        qnums = {float(n.replace(",", ".")) for n in _AMOUNT.findall(q)}
-        return None if all(float(n) in qnums for n in nums) else "value not in quote: amount"
+        qnums = set().union(set(), *(number_readings(n) for n in _NUMBER.findall(q)))
+        # "1.234" or "1,234" may be read either way here; which reading the source means
+        # is decided by desk.regional from the source's own conventions
+        return None if all(r & qnums for r in nums) else "value not in quote: amount"
     return None
 
 
