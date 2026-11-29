@@ -14,7 +14,7 @@ from datetime import date, datetime, timezone
 from .consistency import Mismatch, money
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
 from .library import is_change_note, split_alternatives
-from .verify import normalize, parse_deadline
+from .verify import normalize, parse_deadline, quote_in_text
 
 
 def _when(v: RecordVersion) -> datetime | date | None:
@@ -47,6 +47,35 @@ def _sort_key(v: RecordVersion):
         w = w if w.tzinfo else w.replace(tzinfo=timezone.utc)
         return (0, w.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M"), v.record_id)
     return (0, w.isoformat() + "T23:59", v.record_id)
+
+
+_NO_YEAR = re.compile(r"^--(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?")
+_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
+                "September", "October", "November", "December"]
+
+
+def show_value(value: str | None) -> str:
+    """A value as the owner reads it. A date the source gives without a year is stored as
+    ``--12-04`` (ISO 8601 for "month and day only"); shown as "4 December (year not stated)"."""
+    if value is None:
+        return "not stated precisely"
+    m = _NO_YEAR.match(value)
+    if not m or not 1 <= int(m.group(1)) <= 12:
+        return value
+    at = f" {m.group(3)}:{m.group(4)}" if m.group(3) else ""
+    return f"{int(m.group(2))} {_MONTH_NAMES[int(m.group(1)) - 1]}{at} (year not stated)"
+
+
+def alt_check(a: Alternative, text: str | None = None) -> str:
+    """Why a candidate of a dispute is or is not verified, for the questions file. With the
+    source's text, a candidate whose quote is there but failed only its value says so."""
+    if a.verified:
+        return "quote found"
+    if text and quote_in_text(a.quote, text):
+        if a.value and _NO_YEAR.match(a.value):
+            return "quote found; the source states no year, so the date is not verified"
+        return "quote found; it does not state this value, so the value is not verified"
+    return "quote not found" if text is not None else "not verified"
 
 
 def _q(s: str, n: int = 160) -> str:
@@ -284,7 +313,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     disputed = [v for v in latest if v.status is RecordStatus.DISPUTED]
     out += ["", "## Disputed (question written, run did not wait)", ""]
     for v in disputed:
-        alts = "; ".join(f"{a.value} (\"{_q(a.quote, 80)}\")" for a in _options(v))
+        alts = "; ".join(f"{show_value(a.value)} (\"{_q(a.quote, 80)}\")" for a in _options(v))
         out.append(f"- {v.record_id}: {alts}{_kept_note(v)}")
     if not disputed:
         out.append("None.")
@@ -388,13 +417,28 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
     return "\r\n".join(_fold(l) for l in lines) + "\r\n"
 
 
+def problem_questions(issues: Mapping[str, Sequence[SourceIssue]] | None) -> list[tuple[str, list[str]]]:
+    """Sources whose calendar data is broken or disagrees with their text (an impossible day,
+    an end before the start, a time zone clash): the owner must ask the sender, so each
+    becomes a question. Code only, from the input problems."""
+    out = []
+    for sid in sorted(issues or {}):
+        probs = [i.text for i in issues[sid] if i.kind == "problem" and i.text.startswith("calendar:")]
+        if probs:
+            out.append((sid, probs))
+    return out
+
+
 def questions_markdown(run_id: str, latest: list[RecordVersion],
-                       asked: list[tuple[str, str]] = ()) -> str | None:
+                       asked: list[tuple[str, str]] = (),
+                       issues: Mapping[str, Sequence[SourceIssue]] | None = None,
+                       texts: Mapping[str, str] | None = None) -> str | None:
     disputed = [v for v in latest if v.status is RecordStatus.DISPUTED and v.run_id == run_id]
-    if not disputed and not asked:
+    from_problems = problem_questions(issues)
+    if not disputed and not asked and not from_problems:
         return None
     out = [f"# Open questions from run {run_id}", "",
-           "The run recorded these as disputed and moved on. No candidate was picked.", ""]
+           "The run recorded these questions and moved on. Where sources disagree, no candidate was picked.", ""]
     # A planner question about a disputed record (by its id, or by its source when that
     # source has one disputed record) goes under that record's Q, not a second time below.
     per_source: dict[str, int] = {}
@@ -406,13 +450,19 @@ def questions_markdown(run_id: str, latest: list[RecordVersion],
         out.append("")
         for a in _options(v):
             who = f"{a.speaker}: " if a.speaker else ""
-            ok = "quote found" if a.verified else "quote not found"
-            out.append(f"- {a.value}: {who}\"{_q(a.quote, 200)}\" ({ok})")
+            ok = alt_check(a, (texts or {}).get(v.source_id) if texts is not None else None)
+            out.append(f"- {show_value(a.value)}: {who}\"{_q(a.quote, 200)}\" ({ok})")
         for k, (rid, q) in enumerate(asked):
             if k not in placed and (rid == v.record_id or (rid == v.source_id and per_source[rid] == 1)):
                 placed.add(k)
                 out.append(f"- The planner asks: {_q(q, 400)}")
         out.append("")
+    for i, (sid, probs) in enumerate(from_problems, len(disputed) + 1):
+        out += [f"## Q{i}. When is the event in {sid}, and in which time zone?", "",
+                "Its calendar data is broken or disagrees with its own text, so Desk put no time "
+                "from it in the calendar:", ""]
+        out += [f"- {_q(p.removeprefix('calendar: '), 300)}" for p in probs]
+        out += ["", "Ask the sender for the right date, start, end and time zone before you accept it.", ""]
     rest = [(rid, q) for k, (rid, q) in enumerate(asked) if k not in placed]
     if rest:
         out += ["## Asked by the planner", ""]
@@ -504,7 +554,7 @@ def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
             lines.append(f"- DISPUTED: {v.label}  ({v.source_id})")
             for a in _options(v):
                 who = f"{a.speaker}: " if a.speaker else ""
-                lines.append(f"    {a.value}  {who}\"{_q(a.quote, 100)}\"")
+                lines.append(f"    {show_value(a.value)}  {who}\"{_q(a.quote, 100)}\"")
             q = questions.get(v.record_id) or f"Which {v.label} is the right one?"
             lines.append(f"    Question: {_q(q, 300)}")
         lines.append("")

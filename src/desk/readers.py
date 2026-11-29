@@ -210,10 +210,11 @@ def check_ics(text: str) -> list[str]:
             date(int(d[:4]), int(d[4:6]), int(d[6:8]))
         except ValueError:
             problems.append(f"calendar: invalid {name} date {d}")
-            continue
+        # compared as written, so an end before its start is reported even on an impossible day
         seen.setdefault(name, d + (t or ""))
-    if "DTSTART" in seen and "DTEND" in seen and seen["DTEND"] < seen["DTSTART"]:
-        problems.append("calendar: DTEND is before DTSTART")
+    s, e = seen.get("DTSTART"), seen.get("DTEND")
+    if s and e and len(s.rstrip("Z")) == len(e.rstrip("Z")) and e < s:
+        problems.append(f"calendar: the event ends before it starts (DTEND {e} is before DTSTART {s})")
     return problems
 
 
@@ -246,6 +247,7 @@ def email_to_text(data: bytes) -> tuple[str, list[HiddenSpan], list[str], dict[s
     plain: list[str] = []
     html_parts: list[str] = []
     attachments: list[str] = []
+    calendars: list[str] = []
     for part in msg.walk() if msg.is_multipart() else [msg]:
         if part.is_multipart():
             continue
@@ -269,6 +271,7 @@ def email_to_text(data: bytes) -> tuple[str, list[HiddenSpan], list[str], dict[s
         elif ctype == "text/calendar" or (fname or "").lower().endswith(".ics"):
             attachments.append(f"[attachment {fname or 'calendar.ics'}]\n{body.strip()}")
             problems.extend(check_ics(body))
+            calendars.append(body)
         elif fname:
             attachments.append(f"[attachment {fname}: {ctype}, not read]")
     body_text = "\n\n".join(p.strip() for p in plain)
@@ -282,6 +285,9 @@ def email_to_text(data: bytes) -> tuple[str, list[HiddenSpan], list[str], dict[s
             # HTML part says things the plain part does not: keep them visible
             # to the reader as data, labelled.
             body_text += "\n\n[HTML part]\n" + vis
+    from .checks import check_zones
+    for cal in calendars:  # the invite's own zone against the zone its text names
+        problems.extend(check_zones(cal, body_text))
     text = "\n".join(head) + "\n\n" + body_text
     if attachments:
         text += "\n\n" + "\n\n".join(attachments)
@@ -403,12 +409,16 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
             text = raw
             if media_type == "json":
                 problems += check_json(raw)
+                from .checks import check_json_records
+                problems += check_json_records(raw)
             elif media_type == "csv":
                 problems += check_csv(raw)
             elif media_type == "ics":
                 problems += check_ics(raw)
     from .consistency import check as check_sums
     problems += [m.problem for m in check_sums(text, raw, media_type)]
+    from .checks import check_install_scripts
+    problems += check_install_scripts(text)
     zw = len(ZERO_WIDTH.findall(raw))
     if zw:
         hidden.append(HiddenSpan("zero-width", f"{zw} zero-width characters"))

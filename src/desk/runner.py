@@ -326,6 +326,8 @@ class Runner:
         for p in src.problems:
             ev = self.emit(te.decided(self.run_id, "problem", f"{src.id} · {p}", src.id, problem=p))
             self._issue(src.id, "problem", ev, p)
+            if p.startswith("install script:"):
+                self.flagged.add(src.id)  # a hook that would send secrets out: treat its source with care
         sums = check_sums(src.text, src.raw, src.media_type)
         if sums:
             self.mismatches[src.id] = sums
@@ -614,7 +616,7 @@ class Runner:
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],
                                          flagged=self.flagged, mismatches=self.mismatches), "ics", written)
-        q = outputs.questions_markdown(self.run_id, latest, self.asked)
+        q = outputs.questions_markdown(self.run_id, latest, self.asked, issues=self.issues, texts=self.texts)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)
         return written
