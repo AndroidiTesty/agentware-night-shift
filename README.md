@@ -20,7 +20,7 @@ Each command runs offline with no key (after the quick start below). Each file i
 | Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
 | Kill switch | `python scripts/kill_latency.py` | [examples/kill_latency/RESULTS.md](examples/kill_latency/RESULTS.md): 20 STOP presses, median 32 ms (model call) and 49 ms (fetch) to run end, 0 calls after STOP; a real API call stopped: [examples/live_stop](examples/live_stop/README.md) |
 | Audit trail | `desk replay <trace> --rerun`, `desk verify-trace <trace>` | each trace line carries the hash of the line before; `--rerun` runs the current code again on the recorded sources and answers; `tests/test_replay.py`, `tests/test_rerun.py`, `tests/test_trace_chain.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
-| Demo | [video](https://youtu.be/kUKzVVBLd0U) | recorded on commit `8797e18`, before the hostile bench, kill latency, hash chain and self-test were added |
+| Demo | [video](https://youtu.be/Ka0HnzBK_3c) | recorded on commit `2407e40`, the final agent code; only `desk replay --rerun` and docs came after |
 
 ## Quick start: 60 seconds, no key
 
