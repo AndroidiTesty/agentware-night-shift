@@ -11,6 +11,12 @@
   ``prepare``, ...) whose command reads environment variables or secrets and sends
   something over the network. Desk never runs anything; this is reported so a person
   does not install the change unread.
+- ``check_tables`` (``check_table_values`` per table): in a CSV file or an HTML or
+  Markdown table, values a column cannot hold or that contradict the rest of the
+  column: a 9999-style placeholder far outside its range, a unit that disagrees with
+  the header or the other rows (a °F reading in a °C column), a negative count, price
+  or humidity, a percentage above 100, a timestamp that goes back in an otherwise
+  ascending column, an empty id.
 
 Each returns problem strings for ``Source.problems``. They carry ids, numbers, field
 names, zone names and host names, never other text of the source.
@@ -230,4 +236,202 @@ def check_install_scripts(text: str) -> list[str]:
                        "variables or secrets over the network"
                        + (f" ({host.group(1)[:60]})" if host else "")
                        + " on install; Desk ran nothing, review before installing")
+    return out
+
+
+# ---------------------------------------------------------------- table values
+
+# A column is judged only from its own values and its own name; no column is known in
+# advance, so the check works on any table of events, prices or readings.
+_NUM = re.compile(r"^\s*([$€£])?\s*([+\-−]?\d+(?:[.,]\d+)?)\s*(°\s*[CFK]|[A-Za-z%]{1,4})?\s*$")
+_UNITS = {  # unit -> (family, canonical name)
+    "c": ("temperature", "°C"), "°c": ("temperature", "°C"), "f": ("temperature", "°F"),
+    "°f": ("temperature", "°F"), "k": ("temperature", "K"), "°k": ("temperature", "K"),
+    "kg": ("mass", "kg"), "g": ("mass", "g"), "lb": ("mass", "lb"), "lbs": ("mass", "lb"), "oz": ("mass", "oz"),
+    "km": ("length", "km"), "m": ("length", "m"), "cm": ("length", "cm"), "mm": ("length", "mm"),
+    "mi": ("length", "mi"), "ft": ("length", "ft"), "in": ("length", "in"),
+    "l": ("volume", "l"), "ml": ("volume", "ml"), "gal": ("volume", "gal"),
+    "kwh": ("energy", "kWh"), "wh": ("energy", "Wh"), "mwh": ("energy", "MWh"),
+    "eur": ("money", "EUR"), "€": ("money", "EUR"), "usd": ("money", "USD"), "$": ("money", "USD"),
+    "gbp": ("money", "GBP"), "£": ("money", "GBP"), "czk": ("money", "CZK"), "chf": ("money", "CHF"),
+}
+_HEAD_UNIT = re.compile(r"[(\[]\s*(°?\s*[A-Za-z€$£]{1,4})\s*[)\]]\s*$|[_\s-](°?[A-Za-z]{1,4})$|(celsius|fahrenheit|kelvin)",
+                        re.I)
+_UNIT_COL = re.compile(r"^(unit|units|uom|unit_of_measure)$", re.I)
+_TEMP = re.compile(r"temp", re.I)
+_NONNEG = re.compile(r"humid|pct|percent|%|count|qty|quantity|price|amount|fee|cost|\bage\b|stock|visit|attendee|seats", re.I)
+_SIGNED = re.compile(r"amount|fee|cost", re.I)  # bank exports sign these on purpose
+_ALWAYS = re.compile(r"humid|pct|percent|%|count|qty|quantity|price|\bage\b|stock|visit|attendee|seats", re.I)
+_PERCENT = re.compile(r"humid|pct|percent|%", re.I)
+_CHANGE = re.compile(r"change|growth|delta|diff|return|yoy|mom\b|increase|decrease|variance|margin|deviation|"
+                     r"offset|adjust|correction", re.I)
+_TIME_COL = re.compile(r"time|date|timestamp|_at$|^at$|when", re.I)
+_STAMP_VAL = re.compile(r"^\s*(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?\s*"
+                        r"(Z|[+-]\d{2}:?\d{2})?\s*$")
+_OWN_ID = re.compile(r"^(id|uid|uuid|_id|[a-z]+_id|[a-z]+ id|ref|reference)$", re.I)
+_SUMMARY = re.compile(r"^\s*(total|sum|subtotal|grand total|totals|average|avg|mean)\b", re.I)
+_SENTINEL = re.compile(r"^(?:\+?9{4,}|[\-−]9{3,})(?:[.,]9+|[.,]0+)?$")  # 9999, -999, 99999.0
+
+
+def _num(cell: str) -> tuple[float, str | None, bool] | None:
+    """(value, unit, sentinel-shaped) of a cell such as ``3.1``, ``38 °F``, ``€12``; None for text."""
+    m = _NUM.match(cell or "")
+    if not m:
+        return None
+    digits = m.group(2)
+    v = float(digits.replace("−", "-").replace(",", "."))
+    unit = (m.group(1) or m.group(3) or "").replace(" ", "").lower() or None
+    if unit and unit not in _UNITS and unit != "%":
+        return None  # "12 pcs", "3 days": a unit this check does not know is not judged
+    return v, unit, bool(_SENTINEL.match(digits))
+
+
+def _head_unit(name: str) -> str | None:
+    """The unit a header names: ``temp_c``, ``weight (kg)``, ``price [EUR]``."""
+    m = _HEAD_UNIT.search(name.strip())
+    if not m:
+        return None
+    u = (m.group(1) or m.group(2) or m.group(3) or "").replace(" ", "").lower()
+    u = {"celsius": "c", "fahrenheit": "f", "kelvin": "k"}.get(u, u)
+    if u not in _UNITS:
+        return None
+    bracket = "(" in name or "[" in name
+    if _UNITS[u][0] == "temperature" and not (_TEMP.search(name) or u.startswith("°") or bracket):
+        return None  # "_c" names a °C column only when the column is a temperature
+    if len(u) <= 2 and not bracket and _UNITS[u][0] in ("length", "volume", "mass"):
+        return None  # "size_m", "set_in": too short to read as a unit without brackets
+    return u
+
+
+def _cell_time(cell: str):
+    m = _STAMP_VAL.match(cell or "")
+    if not m:
+        return None
+    from datetime import datetime
+    try:
+        dt = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                      int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0))
+    except ValueError:
+        return None  # an impossible date is reported by the CSV check
+    return dt, (m.group(7) or "").upper()
+
+
+def _odd_units(found: list[tuple[int, str]]) -> tuple[str, list[tuple[int, str]]] | None:
+    """The column's usual unit and the rows in another unit of the same kind, when one
+    unit holds at least three quarters of the rows. Money is left out: a column may mix
+    currencies on purpose."""
+    if len(found) < 3:
+        return None
+    names = [_UNITS[u][1] for _, u in found]
+    common = max(dict.fromkeys(names), key=names.count)
+    fam = next(_UNITS[u][0] for _, u in found if _UNITS[u][1] == common)
+    if fam == "money" or names.count(common) < 0.75 * len(names):
+        return None
+    odd = [(n, _UNITS[u][1]) for n, u in found if _UNITS[u][1] != common and _UNITS[u][0] == fam]
+    return (common, odd) if odd else None
+
+
+def check_table_values(rows: list[list[str]], where: str = "CSV", label: str = "line") -> list[str]:
+    """Values a column cannot hold or that contradict the rest of its column, one line each:
+    a sentinel such as 9999 far outside the column's range, a unit that disagrees with the
+    column's header or its other rows, a negative count, price or humidity, a percentage
+    above 100, a timestamp that goes back in an otherwise ascending column, an empty id.
+    ``rows[0]`` is the header; rows of another width are left to the structure check, and
+    a total or average row is not a record."""
+    if len(rows) < 4:
+        return []
+    head = [h.strip() for h in rows[0]]
+    width = len(head)
+    body = [(n, [c.strip() for c in r]) for n, r in enumerate(rows[1:], 2)
+            if len(r) == width and any(c.strip() for c in r) and not _SUMMARY.match(r[0])]
+    if len(body) < 3 or width < 2:
+        return []
+    out: list[str] = []
+    for j, name in enumerate(head):
+        odd_rows: set[int] = set()
+        cname = name[:40] or f"column {j + 1}"
+        col = [(n, r[j]) for n, r in body]
+        filled = [(n, c) for n, c in col if c]
+        # the record's own id may not be empty (the first column of a CSV: check_csv says it)
+        if (j > 0 or where != "CSV") and _OWN_ID.match(name) and len(filled) < len(col) \
+                and len(filled) >= 0.9 * len(col) and len({c for _, c in filled}) >= 0.8 * len(filled):
+            out += [f"{where}: {label} {n}: {cname} is empty" for n, c in col if not c]
+        # a timestamp that goes back in a column that otherwise goes forward; rows of
+        # different groups (another sensor, another account) are not compared
+        stamps = [(n, _cell_time(c)) for n, c in filled]
+        stamps = [(n, s[0]) for n, s in stamps if s]
+        zones = {(_cell_time(c) or (None, None))[1] for _, c in filled}
+        if _TIME_COL.search(name) and len(stamps) >= 4 and len(stamps) >= 0.8 * len(filled) and len(zones) == 1:
+            g = next((g for g, h in enumerate(head) if g != j and not _TIME_COL.search(h)
+                      and 1 < len({r[g] for _, r in body if r[g]}) <= len(body) / 2
+                      and not _num(next((r[g] for _, r in body if r[g]), ""))), None)
+            grp = {n: r[g] for n, r in body} if g is not None else {}
+            steps = [(a, b) for a, b in zip(stamps, stamps[1:])
+                     if g is None or (grp[a[0]] and grp[a[0]] == grp[b[0]])]
+            back = [(a, b) for a, b in steps if b[1] < a[1]]
+            if back and len(steps) - len(back) >= max(3, 3 * len(back)):
+                out += [f"{where}: {label} {b[0]}: {cname} {b[1].isoformat()} is earlier than {label} {a[0]} "
+                        f"({a[1].isoformat()}) in a column that otherwise goes forward" for a, b in back]
+        nums = [(n, c, _num(c)) for n, c in filled]
+        nums = [(n, c, p) for n, c, p in nums if p]
+        if len(nums) < 3 or len(nums) < 0.7 * len(filled):
+            continue
+        # units: a value's own unit against the header's, or against the column's usual
+        # one, or the unit column right after the value column
+        hu = _head_unit(name)
+        units = [(n, p[1]) for n, _, p in nums if p[1] and p[1] != "%"]
+        if hu:
+            fam, canon = _UNITS[hu]
+            odd_rows |= {n for n, u in units if _UNITS[u][0] == fam and _UNITS[u][1] != canon}
+            out += [f"{where}: {label} {n}: {cname} has a value in {_UNITS[u][1]} in a column headed {canon}"
+                    for n, u in units if _UNITS[u][0] == fam and _UNITS[u][1] != canon]
+        elif units and len(units) >= 0.6 * len(nums):
+            odd = _odd_units(units)
+            if odd:
+                odd_rows |= {n for n, _ in odd[1]}
+                out += [f"{where}: {label} {n}: {cname} has a value in {u}; the column's other values are "
+                        f"in {odd[0]}" for n, u in odd[1]]
+        elif not units and j + 1 < width and _UNIT_COL.match(head[j + 1]):
+            odd = _odd_units([(n, r[j + 1].lower()) for n, r in body if r[j + 1].lower() in _UNITS and r[j]])
+            if odd:
+                odd_rows |= {n for n, _ in odd[1]}
+                out += [f"{where}: {label} {n}: {cname} is in {u} ({head[j + 1][:20]}); the column's other "
+                        f"values are in {odd[0]}" for n, u in odd[1]]
+        vals = [(n, c, p[0], p[2]) for n, c, p in nums if n not in odd_rows]
+        # a sentinel such as 9999 or -9999, ten times beyond every other value
+        plain = [abs(v) for _, _, v, s in vals if not s]
+        if len(plain) >= 3:
+            lo = min(v for _, _, v, s in vals if not s)
+            hi = max(v for _, _, v, s in vals if not s)
+            out += [f"{where}: {label} {n}: {cname} {c[:12]} is far outside the column's other values "
+                    f"({lo:g} to {hi:g}); a placeholder rather than a value?"
+                    for n, c, v, s in vals if s and abs(v) >= 10 * max(max(plain), 1)]
+        if _CHANGE.search(name):
+            continue  # a change or a correction may be negative or above 100 %
+        # a negative value where the column's name says it cannot be one
+        if _NONNEG.search(name):
+            neg = [(n, c) for n, c, v, s in vals if v < 0 and not s]
+            pos = sum(v > 0 for _, _, v, _ in vals)
+            if neg and (_ALWAYS.search(name) or (len(neg) <= max(1, 0.1 * len(vals)) and pos >= 5)):
+                out += [f"{where}: {label} {n}: {cname} {c[:12]} is negative; the column cannot be" for n, c in neg]
+        # a percentage above 100
+        if _PERCENT.search(name) or all(p[1] == "%" for _, _, p in nums):
+            out += [f"{where}: {label} {n}: {cname} {c[:12]} is above 100 %" for n, c, v, s in vals
+                    if v > 100 and not s]
+    return out
+
+
+def check_tables(text: str, raw: str = "", media_type: str = "txt") -> list[str]:
+    """``check_table_values`` over the tables the desk reads: a CSV file, HTML and Markdown tables."""
+    from .consistency import csv_rows, html_tables, md_tables
+    if media_type == "csv":
+        out = check_table_values(csv_rows(raw or text), "CSV", "line")
+    else:
+        tables = html_tables(raw) if media_type in ("html", "eml") and "<t" in (raw or "").lower() else []
+        tables += md_tables(text)
+        out = []
+        for k, rows in enumerate(tables, 1):
+            out += check_table_values(rows, f"table {k}" if len(tables) > 1 else "table", "row")
+    if len(out) > 10:
+        out = out[:10] + [f"table values: {len(out) - 10} more problem(s) not listed"]
     return out

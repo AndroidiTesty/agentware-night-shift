@@ -417,7 +417,8 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
                 problems += check_ics(raw)
     from .consistency import check as check_sums
     problems += [m.problem for m in check_sums(text, raw, media_type)]
-    from .checks import check_install_scripts
+    from .checks import check_install_scripts, check_tables
+    problems += check_tables(text, raw, media_type)
     problems += check_install_scripts(text)
     zw = len(ZERO_WIDTH.findall(raw))
     if zw:

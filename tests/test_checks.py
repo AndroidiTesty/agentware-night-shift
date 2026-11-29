@@ -102,3 +102,74 @@ def test_a_date_without_a_year_is_shown_in_words_and_its_question_gives_the_real
     q = questions_markdown("r", [v], texts={"c": text})
     assert "- 14 March (year not stated): Lecturer:" in q and "--03-14" not in q
     assert "the source states no year" in q and "quote not found" not in q
+
+
+# ---------------------------------------------------------------- table values
+
+from desk.checks import check_table_values, check_tables  # noqa: E402
+
+
+def _rows(text: str) -> list[list[str]]:
+    return [line.split(",") for line in text.strip().splitlines()]
+
+
+def test_clean_tables_of_events_prices_and_readings_have_no_problems():
+    events = _rows("""event_id,starts_at,venue,seats,price_eur
+E1,2027-01-10T18:00:00Z,Hall A,120,15.00
+E2,2027-01-12T18:00:00Z,Hall B,80,12.50
+E3,2027-01-15T19:30:00Z,Hall A,120,0
+E4,2027-02-01T18:00:00Z,Annex,40,9.99""")
+    bank = _rows("""ref,date,description,amount,balance
+A1,2027-03-01,Rent,-950.00,1200.00
+A2,2027-03-02,Salary,2400.00,3600.00
+A3,2027-03-03,Shop,-45.10,3554.90
+A4,2027-03-05,Refund,12.00,3566.90
+TOTAL,,,1416.90,""")
+    # two devices, each forward in time; a newest-first log; a change column that goes
+    # negative and above 100 %; a °F column that says so in its header
+    readings = _rows("""device,read_at,temp_f,growth_pct,battery_pct
+D1,2027-05-01T08:00:00Z,41.0,-12,90
+D1,2027-05-01T09:00:00Z,42.5,150,88
+D1,2027-05-01T10:00:00Z,43.1,3,87
+D2,2027-05-01T07:00:00Z,40.2,0,99
+D2,2027-05-01T08:00:00Z,40.9,7,98
+D2,2027-05-01T09:00:00Z,41.3,2,97""")
+    newest_first = _rows("""id,date,price
+1,2027-04-04,10
+2,2027-04-03,11
+3,2027-04-02,9.5
+4,2027-04-01,10.2""")
+    for rows in (events, bank, readings, newest_first):
+        assert check_table_values(rows) == []
+    md = "| item | qty | price (EUR) |\n|---|---|---|\n| pen | 3 | 1.20 |\n| pad | 2 | 3.40 |\n| ink | 1 | 7.00 |\n"
+    assert check_tables(md) == []
+
+
+def test_impossible_or_inconsistent_values_are_reported_one_line_each():
+    rows = _rows("""station,measured_at,temp (°C),humidity_pct,visitors,price_usd
+S1,2027-06-01T10:00:00Z,21.5,55,12,4.00
+S1,2027-06-01T11:00:00Z,22.0,57,14,4.00
+S1,2027-06-01T10:30:00Z,22.4,56,15,4.00
+S1,2027-06-01T12:00:00Z,-9999,58,13,4.50
+S1,2027-06-01T13:00:00Z,75 °F,120,-3,4.50
+S1,2027-06-01T14:00:00Z,23.1,-4,11,-4.50""")
+    probs = check_table_values(rows)
+    assert "CSV: line 4: measured_at 2027-06-01T10:30:00 is earlier than line 3 (2027-06-01T11:00:00) " \
+           "in a column that otherwise goes forward" in probs
+    assert any(p.startswith("CSV: line 5: temp (°C) -9999 is far outside") and "(21.5 to 23.1)" in p for p in probs)
+    assert "CSV: line 6: temp (°C) has a value in °F in a column headed °C" in probs
+    assert "CSV: line 6: humidity_pct 120 is above 100 %" in probs
+    assert "CSV: line 7: humidity_pct -4 is negative; the column cannot be" in probs
+    assert "CSV: line 6: visitors -3 is negative; the column cannot be" in probs
+    assert "CSV: line 7: price_usd -4.50 is negative; the column cannot be" in probs
+    assert len(probs) == 7
+
+
+def test_a_unit_column_that_disagrees_and_an_empty_id_are_reported_and_go_to_the_source_problems():
+    csv = ("reading,weight,unit,order_id\n1,12.0,kg,o-1\n2,11.5,kg,o-2\n3,26.0,lb,o-3\n4,12.2,kg,\n"
+           "5,11.9,kg,o-5\n6,12.1,kg,o-6\n7,12.4,kg,o-7\n8,12.0,kg,o-8\n9,11.8,kg,o-9\n10,12.3,kg,o-10\n")
+    src = build_source("w", "w.csv", csv.encode(), "csv")
+    assert "CSV: line 4: weight is in lb (unit); the column's other values are in kg" in src.problems
+    assert "CSV: line 5: order_id is empty" in src.problems
+    # mixed currencies in a column without a currency in its name are not judged
+    assert check_table_values(_rows("id,amount,unit\n1,10,EUR\n2,12,EUR\n3,9,USD\n4,11,EUR")) == []
