@@ -30,6 +30,7 @@ from .contracts import (
     Action, Candidate, LLMClient, LLMRequest, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
     utc_now,
 )
+from .kill import stop_reason
 from .runner import Runner, StopRun, WorkItem, _TracedLLM
 from .verify import normalize
 
@@ -151,6 +152,8 @@ class PlannerRunner(Runner):
         self.skip_kept: set[str] = set()  # records that a skipped, verified candidate stands for in this run
         self.outputs_written: dict[str, str] = {}
         self.turns = 0
+        self.extract_tried: set[str] = set()  # sources extract ran on (planner or code)
+        self.code_extracted: list[str] = []   # sources code extracted because the planner did not
 
     # ------------------------------------------------------------ briefing
 
@@ -359,6 +362,7 @@ class PlannerRunner(Runner):
         src = self.loaded.get(source_id)
         if src is None:
             raise _ToolError(f"{source_id} is not loaded yet; fetch or read_file first")
+        self.extract_tried.add(source_id)
         res = self._extract(src)
         if res is None:
             why = next((w for s, w in reversed(self.skipped) if s == source_id), "nothing to extract")
@@ -533,7 +537,60 @@ class PlannerRunner(Runner):
             self.emit(te.decided(self.run_id, "unhandled", f"{src.id} · {c.label} · {self.UNHANDLED}",
                                  src.id, excerpt=c.quote, candidate=cid))
 
+    BY_CODE = "planner did not extract it"
+    NOT_EXTRACTED = "not extracted this run"
+
+    def _finish_extraction(self) -> None:
+        """The planner may choose the order, not drop a listed source. Every source it loaded
+        but never sent to extract, code extracts itself through the same extract and
+        verify_quote tools, one ``extracted_by_code`` event and one step each, inside the
+        caps. A kill switch or a tripped canary still stops the run; when a cap is reached,
+        each source left gets a problem line in the brief ("not extracted this run")."""
+        todo = [sid for sid in self.items if sid in self.loaded and sid not in self.extract_tried]
+        left: list[str] = []
+        why = ""
+        for i, sid in enumerate(todo):
+            self._stop_if_killed()
+            why = stop_reason(None, self.limits) or ""
+            if why:
+                left = todo[i:]
+                break
+            self.steps += 1
+            self.emit(te.decided(self.run_id, "extracted_by_code", f"{sid} · extracted by code · "
+                                 f"{self.BY_CODE}", sid, reason=self.BY_CODE, step=self.steps))
+            self.code_extracted.append(sid)
+            try:
+                out, err = self._call("extract", {"source_id": sid})
+                ids = [c["id"] for c in out.get("candidates", ())] if not err else []
+                if ids:
+                    self._call("verify_quote", {"candidate_ids": ids})
+            except StopRun as stop:  # a cap reached inside the extraction
+                self._stop_if_killed()
+                self.limits.charge(steps=1)
+                left, why = todo[i + 1:], stop.reason
+                break
+            self.limits.charge(steps=1)
+        for sid in left:
+            text = f"{self.NOT_EXTRACTED}: {why}"
+            ev = self.emit(te.decided(self.run_id, "not_extracted", f"{sid} · {text}", sid, reason=why))
+            self._issue(sid, "problem", ev, text)
+        if not todo:
+            return
+        n = len(self.code_extracted)
+        line = f"code extracted {n} source{'s' if n != 1 else ''} the planner skipped"
+        if left:
+            line += f"; {len(left)} not extracted ({why})"
+        self.finished_by_code = line
+        self.emit(te.decided(self.run_id, "finished_by_code", line,
+                             sources=list(self.code_extracted), not_extracted=list(left)))
+
+    def _stop_if_killed(self) -> None:
+        """The kill switch and a tripped canary end the run; a cap does not (see above)."""
+        if self.kill is not None and self.kill.is_set() or self.canary_trips:
+            self._checkpoint()
+
     def _brief_write(self) -> dict[str, Any]:
+        self._finish_extraction()
         self._note_unhandled()
         self._check_coverage(list(self.items.values()), "the planner never loaded it")
         self._cross_source()

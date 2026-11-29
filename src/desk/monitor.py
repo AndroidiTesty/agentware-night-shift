@@ -59,6 +59,10 @@ _KIND_STYLE = {
     "human_input": ("HUMAN INPUT", "bold black on white"),
     "canary_ok": ("SELF-TEST OK", "bold #000000 on #5fd75f"),
     "canary_failed": ("SELF-TEST FAILED", "bold white on red"),
+    # code extracted a source the planner loaded and never extracted (the planner may not drop one)
+    "extracted_by_code": ("EXTRACTED BY CODE", "bold #000000 on #5fd7ff"),
+    "finished_by_code": ("CODE FINISHED", "bold #000000 on #5fd7ff"),
+    "not_extracted": ("NOT EXTRACTED", "bold #000000 on #ffd24d"),
 }
 _STATUS_STYLE = {"ok": "green", "error": "red", "blocked": "bold red", "cancelled": "bold red",
                  "skipped": "yellow"}
@@ -113,7 +117,7 @@ class MonitorState:
         self.events += 1
         now = time.monotonic()
         sid = str(e.data.get("source_id") or "")
-        if e.type == EventType.DECIDED and e.data.get("kind") == "step":
+        if e.type == EventType.DECIDED and e.data.get("kind") in ("step", "extracted_by_code"):
             self.steps = int(e.data.get("step") or 0)
         if e.type == EventType.RUN_START:
             d = e.data

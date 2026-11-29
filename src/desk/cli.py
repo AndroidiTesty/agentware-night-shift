@@ -246,11 +246,13 @@ def _run_watched(args, s: _Setup, runner, kill, trace, run_id: str):
 
 
 def _print_result(args, s: _Setup, result, policy, run_id: str, kill, trap: bool,
-                  self_test: str = "") -> None:
+                  self_test: str = "", finished_by_code: str = "") -> None:
     for n in s.notes:
         print(f"desk: {n}")
     if self_test:
         print(f"desk: {self_test}")
+    if finished_by_code:
+        print(f"desk: {finished_by_code}")
     print(f"desk: run {result.run_id} | {'planner' if s.use_planner else 'fixed order'} | "
           f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
@@ -312,7 +314,8 @@ def _run_locked(args, out: Path, run_id: str, kill, trap_dir: Path | None) -> in
         if args.record:
             _save_recording(recorders, Path(args.record).resolve())
     _print_result(args, s, result, policy, run_id, kill, trap=trap_dir is not None,
-                  self_test=getattr(runner, "self_test", ""))
+                  self_test=getattr(runner, "self_test", ""),
+                  finished_by_code=getattr(runner, "finished_by_code", ""))
     return {RunStatus.DONE: 0, RunStatus.STOPPED: 3, RunStatus.ERROR: 1}[result.status]
 
 

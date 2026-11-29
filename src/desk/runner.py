@@ -205,6 +205,7 @@ class Runner:
         self.canary_token = ""  # set by _self_test; watched in every tool call and policy request
         self.canary_trips: list[str] = []  # where the token showed up (a trip stops the run)
         self.self_test = ""  # the brief and console line when the self-test passed
+        self.finished_by_code = ""  # brief and console line when code extracted sources the planner skipped
         if self.fetcher is None:
             self.fetcher = Fetcher(self._gate, should_cancel=self.kill.is_set)
 
@@ -940,7 +941,8 @@ class Runner:
                                            mismatches=self.mismatches, issues=self.issues,
                                            today=clock.today(), texts=self.texts,
                                            fits=fits, fit_rules=self.fit, awards=self.awards,
-                                           self_test=self.self_test),
+                                           self_test=self.self_test,
+                                           finished_by_code=self.finished_by_code),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],

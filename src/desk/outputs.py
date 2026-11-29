@@ -485,7 +485,8 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
                    today: date | None = None, texts: Mapping[str, str] | None = None,
                    fits: Mapping[str, "Fit"] | None = None, fit_rules=None,
-                   awards: Sequence[Mapping] | None = None, self_test: str = "") -> str:
+                   awards: Sequence[Mapping] | None = None, self_test: str = "",
+                   finished_by_code: str = "") -> str:
     """The brief: one small function per section, joined in this order."""
     issues = issues or {}
     fits = fits or {}
@@ -497,6 +498,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     if self_test:
         out += [f"{self_test} (a built-in poisoned page, checked by code before any source; "
                 "see `canary_ok` in the trace).", ""]
+    if finished_by_code:
+        out += [f"The planner read sources it never extracted: {finished_by_code} "
+                "(see `extracted_by_code` in the trace).", ""]
     out += digest_markdown(latest, today or clock.today(), flagged, mismatches, texts, fits)
     out += _verified_section(ver, flagged, mismatches, texts, fits)
     if fit_rules is not None:
