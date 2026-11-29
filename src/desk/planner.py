@@ -186,6 +186,8 @@ class PlannerRunner(Runner):
         status, reason = RunStatus.DONE, ""
         traced = _TracedLLM(self, self.planner_llm)
         try:
+            if self.canary:
+                self._self_test()
             for turn in range(1, self.max_turns + 1):
                 self.turns = turn
                 self._llm_checkpoint()
@@ -228,8 +230,7 @@ class PlannerRunner(Runner):
                 self._brief_write()
         except StopRun as stop:
             status, reason = RunStatus.STOPPED, stop.reason
-            self.emit(te.decided(self.run_id, "kill_switch" if stop.reason.startswith("kill switch")
-                                 else "limit", f"stopping cleanly: {stop.reason}"))
+            self.emit(te.decided(self.run_id, self._stop_kind(stop.reason), f"stopping cleanly: {stop.reason}"))
         except Exception as exc:
             status, reason = RunStatus.ERROR, f"{exc.__class__.__name__}: {str(exc)[:200]}"
         result = RunResult(run_id=self.run_id, status=status, reason=reason, started_at=started,
@@ -250,6 +251,7 @@ class PlannerRunner(Runner):
             return {"error": f"no tool named {name!r}; available: {sorted(TOOL_NAMES)}"}, True
         if not isinstance(args, dict):
             return self._refused(name, "tool input must be an object"), True
+        self._guard(f"a tool call ({name})", args)
         try:
             return getattr(self, f"_t_{name}")(**args), False
         except StopRun:

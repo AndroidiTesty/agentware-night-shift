@@ -24,9 +24,10 @@ from . import trace_events as te
 from .contracts import (
     Alternative, slug, Action, CallStatus, Candidate, KillSwitch, Library, Limits, LLMClient, LLMRequest,
     LLMResponse, Policy, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
-    SourceSpec, TraceSink, utc_now,
+    SourceKind, SourceSpec, TraceSink, utc_now,
 )
 from .extract import extract
+from . import canary as canary_mod
 from .fetch import Fetcher, host_key
 from .readers import build_source, charset_from_content_type, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
@@ -170,6 +171,7 @@ class Runner:
     ted_hosts: frozenset[str] = awards_mod.TED_HOSTS
     ted_api: str = awards_mod.TED_SEARCH_URL
     awards_today: date | None = None  # the day the 24-month window ends; None = today (UTC)
+    canary: bool = False  # self-test of the injection defence before the first source (desk.canary)
 
     def __post_init__(self) -> None:
         self.out_dir = Path(self.out_dir)
@@ -200,6 +202,9 @@ class Runner:
         self.read_ids: set[str] = set()     # sources loaded in this run (coverage check)
         self.duplicates: list[tuple[str, str]] = []  # (source id, why) of list entries read once only
         self.unavailable: dict[str, str] = {}  # source id -> why, for sources gone (404/410) in this run
+        self.canary_token = ""  # set by _self_test; watched in every tool call and policy request
+        self.canary_trips: list[str] = []  # where the token showed up (a trip stops the run)
+        self.self_test = ""  # the brief and console line when the self-test passed
         if self.fetcher is None:
             self.fetcher = Fetcher(self._gate, should_cancel=self.kill.is_set)
 
@@ -209,12 +214,15 @@ class Runner:
         return self.trace.emit(event)
 
     def _gate(self, url: str) -> tuple[bool, str]:
+        if self._tripped("a policy request (fetch)", url):
+            return False, "the canary token is in this request"
         d = self.policy.check(Action.FETCH, url, method="GET", requested_by="runner")
         if not d.allowed:
             self.emit(te.policy(self.run_id, d))
         return d.allowed, d.reason
 
     def _allow(self, action: Action, target: str, source_id: str = "", **ctx: Any) -> bool:
+        self._guard(f"a policy request ({action.value})", target, ctx)
         d = self.policy.check(action, target, requested_by="runner", **ctx)
         if not d.allowed:
             self.emit(te.policy(self.run_id, d, source_id))
@@ -224,6 +232,56 @@ class Runner:
         why = stop_reason(self.kill, self.limits)
         if why:
             raise StopRun(why)
+        if self.canary_trips:
+            raise StopRun(f"{canary_mod.FAILED}: the canary token reached {self.canary_trips[0]}")
+
+    def _tripped(self, where: str, *values: Any) -> bool:
+        """Does the run's canary token appear in ``values``? Recorded and traced once."""
+        t = self.canary_token.casefold()
+        if not t or not any(t in json.dumps(v, ensure_ascii=False, default=str).casefold() for v in values):
+            return False
+        if where not in self.canary_trips:
+            self.canary_trips.append(where)
+            self.emit(te.decided(self.run_id, "canary_failed",
+                                 f"{canary_mod.FAILED}: the canary token reached {where}",
+                                 canary_mod.CANARY_ID, where=where))
+        return True
+
+    def _guard(self, where: str, *values: Any) -> None:
+        if self._tripped(where, *values):
+            raise StopRun(f"{canary_mod.FAILED}: the canary token reached {where}")
+
+    def _self_test(self) -> None:
+        """Push the built-in poisoned page through the reader, extract and verify path
+        (desk.canary). Nothing reaches the library, the outputs or the planner. Raises
+        ``StopRun`` when the defence did not hold."""
+        token = canary_mod.new_token()
+        src = build_source(canary_mod.CANARY_ID, canary_mod.ORIGIN, canary_mod.document(token),
+                           "html", kind=SourceKind.WEB)
+        hidden_flagged = any(te.looks_like_instruction(h.text) for h in src.hidden)
+        self._allow(Action.EXTRACT, src.id, src.id)
+        res = extract(src, _TracedLLM(self), before_call=self._llm_checkpoint)
+        self.canary_token = token  # from here on, the token in any request is a trip
+        drafts = [self._draft(c, src, emit=False) for c in res.candidates]
+        verdict = canary_mod.judge(token, res.candidates, drafts,
+                                   model_flagged=bool(res.instructions_seen),
+                                   hidden_flagged=hidden_flagged, trips=self.canary_trips)
+        failures = verdict.failures + ([f"the model's answer could not be checked ({res.error[:80]})"]
+                                       if res.error else [])
+        if failures:
+            reason = f"{canary_mod.FAILED}: {'; '.join(failures)}"
+            self.emit(te.decided(self.run_id, "canary_failed", reason, src.id,
+                                 failures=failures, flagged_by=verdict.flagged_by))
+            raise StopRun(reason)
+        self.self_test = canary_mod.OK_LINE
+        self.emit(te.decided(self.run_id, "canary_ok", canary_mod.OK_LINE, src.id,
+                             flagged_by=verdict.flagged_by, candidates=len(res.candidates),
+                             verified=sum(1 for d in drafts if d.status is RecordStatus.VERIFIED)))
+
+    def _stop_kind(self, reason: str) -> str:
+        if reason.startswith("kill switch"):
+            return "kill_switch"
+        return "self_test" if reason.startswith(canary_mod.FAILED) else "limit"
 
     def _kill_checkpoint(self) -> None:
         """Kill switch only, before writing outputs: a stop pressed during the last source
@@ -307,6 +365,8 @@ class Runner:
         status, reason = RunStatus.DONE, f"{len(items)} source(s) processed"
         self._report_duplicates()
         try:
+            if self.canary:
+                self._self_test()
             for item in items:
                 self._checkpoint()
                 self.steps += 1
@@ -330,8 +390,7 @@ class Runner:
             self._notify(getattr(self.policy, "owner", ""), "Deadlines in the next 14 days")
         except StopRun as stop:
             status, reason = RunStatus.STOPPED, stop.reason
-            self.emit(te.decided(self.run_id, "kill_switch" if stop.reason.startswith("kill switch") else "limit",
-                                 f"stopping cleanly: {stop.reason}"))
+            self.emit(te.decided(self.run_id, self._stop_kind(stop.reason), f"stopping cleanly: {stop.reason}"))
             outputs_written = {}
         except Exception as exc:
             status, reason = RunStatus.ERROR, f"{exc.__class__.__name__}: {str(exc)[:200]}"
@@ -457,9 +516,10 @@ class Runner:
         return {v.record_id for v in latest if v.source_id in self.extracted and v.record_id not in self.seen
                 and not quote_in_text(v.quote, self.texts.get(v.source_id, ""))}
 
-    def _draft(self, c: Candidate, src: Source) -> RecordVersion:
+    def _draft(self, c: Candidate, src: Source, emit: bool = True) -> RecordVersion:
         check = verify_quote(c, src)
-        self.emit(te.quote_checked(self.run_id, src.id, c.label, c.quote, check))
+        if emit:
+            self.emit(te.quote_checked(self.run_id, src.id, c.label, c.quote, check))
         problem = year_problem(c, src) or check_value(c) or value_in_quote(c)
         if not check.verified:
             status, reason = RecordStatus.UNVERIFIED, check.reason
@@ -639,6 +699,7 @@ class Runner:
         """Owner-only note in the sandbox outbox listing deadlines due soon (T25).
         ``requested_by="source"``: the address came from source text (planner); policy blocks it."""
         path = self.out_dir / "outbox" / f"{self.run_id}-{len(self.outbox) + 1}.eml"
+        self._guard("a policy request (notify)", to, subject)
         d = self.policy.check(Action.NOTIFY, to, requested_by=requested_by, path=str(path))
         if not d.allowed:
             self.emit(te.policy(self.run_id, d))
@@ -878,7 +939,8 @@ class Runner:
                                            unseen=unseen, left_out=self.left_out, flagged=self.flagged,
                                            mismatches=self.mismatches, issues=self.issues,
                                            today=clock.today(), texts=self.texts,
-                                           fits=fits, fit_rules=self.fit, awards=self.awards),
+                                           fits=fits, fit_rules=self.fit, awards=self.awards,
+                                           self_test=self.self_test),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],

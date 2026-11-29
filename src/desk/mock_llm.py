@@ -93,6 +93,10 @@ class MockLLM:
             self._wait()
         a = self.lookup(request)
         text = a["text"] if a else self.default_text
+        if a is None:
+            from . import canary
+            if request.source_id == canary.CANARY_ID:  # scripted, generic: no file holds the token
+                text = canary.mock_answer(request.prompt)
         if not isinstance(text, str):  # allow JSON objects in the file for readability
             text = json.dumps(text, ensure_ascii=False)
         a = a or {}

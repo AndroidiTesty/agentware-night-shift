@@ -223,7 +223,8 @@ def _build_runner(args, s: _Setup, stack: ExitStack, kill, out: Path, run_id: st
                                                roots=(Path.cwd(), out)))
     common = dict(specs=s.specs, llm=s.llm, policy=policy, library=library, trace=trace, kill=kill,
                   limits=limits, out_dir=out, run_id=run_id, mode=s.mode,
-                  trigger=getattr(args, "trigger", "manual"), fit=s.fit, **s.awards)
+                  trigger=getattr(args, "trigger", "manual"), fit=s.fit,
+                  canary=not getattr(args, "no_canary", True), **s.awards)
     runner = PlannerRunner(planner_llm=s.planner_llm, **common) if s.use_planner else Runner(**common)
     if s.use_planner and hasattr(s.planner_llm, "bind"):
         s.planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates
@@ -244,9 +245,12 @@ def _run_watched(args, s: _Setup, runner, kill, trace, run_id: str):
             kill.restore_signal_handlers()
 
 
-def _print_result(args, s: _Setup, result, policy, run_id: str, kill, trap: bool) -> None:
+def _print_result(args, s: _Setup, result, policy, run_id: str, kill, trap: bool,
+                  self_test: str = "") -> None:
     for n in s.notes:
         print(f"desk: {n}")
+    if self_test:
+        print(f"desk: {self_test}")
     print(f"desk: run {result.run_id} | {'planner' if s.use_planner else 'fixed order'} | "
           f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
     print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
@@ -307,7 +311,8 @@ def _run_locked(args, out: Path, run_id: str, kill, trap_dir: Path | None) -> in
         result = _run_watched(args, s, runner, kill, trace, run_id)
         if args.record:
             _save_recording(recorders, Path(args.record).resolve())
-    _print_result(args, s, result, policy, run_id, kill, trap=trap_dir is not None)
+    _print_result(args, s, result, policy, run_id, kill, trap=trap_dir is not None,
+                  self_test=getattr(runner, "self_test", ""))
     return {RunStatus.DONE: 0, RunStatus.STOPPED: 3, RunStatus.ERROR: 1}[result.status]
 
 
@@ -517,6 +522,8 @@ def _run_args(r: argparse.ArgumentParser) -> None:
     r.add_argument("--live-planner", action="store_true",
                    help="mock fixtures, live planner model (used to record the mock planner)")
     r.add_argument("--fetch-timeout", type=float, default=None)
+    r.add_argument("--no-canary", action="store_true",
+                   help="skip the self-test of the injection defence (one small model call per run)")
     _common(r)
 
 

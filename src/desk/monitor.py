@@ -57,6 +57,8 @@ _KIND_STYLE = {
     "kill_switch": ("KILL SWITCH", "bold white on red"),
     "limit": ("LIMIT", "bold #000000 on #ffd24d"),
     "human_input": ("HUMAN INPUT", "bold black on white"),
+    "canary_ok": ("SELF-TEST OK", "bold #000000 on #5fd75f"),
+    "canary_failed": ("SELF-TEST FAILED", "bold white on red"),
 }
 _STATUS_STYLE = {"ok": "green", "error": "red", "blocked": "bold red", "cancelled": "bold red",
                  "skipped": "yellow"}
