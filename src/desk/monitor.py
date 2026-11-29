@@ -238,7 +238,7 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
     calls = Table(expand=True, show_edge=False, pad_edge=False, header_style="bold dim")
     calls.add_column("tool", width=14, no_wrap=True)
     calls.add_column("what", ratio=1, no_wrap=True, overflow="ellipsis")
-    calls.add_column("status", width=15, no_wrap=True, justify="right")
+    calls.add_column("status", width=19, no_wrap=True, justify="right")
     for row in list(state.recent):
         st = row.status
         if st == "in flight":
