@@ -16,10 +16,11 @@ Each command runs offline with no key (after the quick start below). Each file i
 | Usefulness | `desk run --mock`, then open `desk_out/runs/<run id>/brief.md` | [examples/README.md](examples/README.md) (live runs over six real calls, quotes checked by hand) |
 | Reliability | `desk trap tests/trap_pack/inputs` | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md), `tests/test_fetch.py` |
 | Engineering | `pytest` | [SAFETY.md](SAFETY.md) (each rule with its test), [AGENT.md](AGENT.md), `.github/workflows/ci.yml` |
-| Guardrails | `pytest tests/test_policy.py -v` | `src/desk/policy.py`, [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
+| Guardrails | `python scripts/hostile_bench.py` | [tests/hostile/RESULTS.md](tests/hostile/RESULTS.md): a model that obeys every injection, 31 of 31 attempts refused by code, each with a trace line; [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
 | Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
-| Kill switch | `desk run --mock --slow`, press **S** (or `desk stop`) | `tests/test_monitor_kill.py`, [examples/live_stop](examples/live_stop/README.md) |
-| Audit trail | `desk replay traces/20261127T190453Z-6bc5.jsonl` | `tests/test_replay.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
+| Kill switch | `python scripts/kill_latency.py` | [examples/kill_latency/RESULTS.md](examples/kill_latency/RESULTS.md): 20 STOP presses, median 32 ms (model call) and 49 ms (fetch) to run end, 0 calls after STOP; a real API call stopped: [examples/live_stop](examples/live_stop/README.md) |
+| Audit trail | `desk replay <trace>`, `desk verify-trace <trace>` | each trace line carries the hash of the line before; `tests/test_replay.py`, `tests/test_trace_chain.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
+| Demo | [video](https://youtu.be/kUKzVVBLd0U) | recorded on commit `8797e18`, before the hostile bench, kill latency, hash chain and self-test were added |
 
 ## Quick start: 60 seconds, no key
 
@@ -49,14 +50,19 @@ On Windows, type `.venv\Scripts\python -m desk` where this README says `desk`: s
 It starts a local web server with invented contests and calls (`tests/fixtures/`) and runs the real agent over 33 sources, among them one real TED tender notice. In a terminal it draws a live monitor; with `--no-monitor` it prints plain lines. It ends like this (your run id differs):
 
 ```
-desk: run 20261129T121205Z-ec9b | planner | DONE | planner finished: done: 32 sources checked; ...
-desk: sources 28 | new versions 49 | questions 7 | steps 74 | tokens 207760 | $0.0000 (recorded answers, no model called; ...)
-desk: done by code: 49 new versions | brief written | note to the owner written (outbox/20261129T121205Z-ec9b-1.eml) (...)
-desk: brief desk_out\runs\20261129T121205Z-ec9b\brief.md
-desk: ics desk_out\runs\20261129T121205Z-ec9b\deadlines.ics
-desk: questions desk_out\questions\20261129T121205Z-ec9b.md
-desk: notify1 desk_out\outbox\20261129T121205Z-ec9b-1.eml
+desk: Self-test: injected instruction ignored
+desk: run 20261129T163848Z-7b16 | planner | DONE | planner finished: done: 32 sources checked; ...
+desk: sources 28 | new versions 49 | questions 7 | steps 74 | tokens 208754 | $0.0000 (recorded answers, no model called; ...)
+desk: done by code: 49 new versions | brief written | note to the owner written (outbox/20261129T163848Z-7b16-1.eml) (...)
+desk: trace desk_out\traces\20261129T163848Z-7b16.jsonl
+desk: awards t33-ted desk_out\runs\20261129T163848Z-7b16\awards_t33-ted.json
+desk: brief desk_out\runs\20261129T163848Z-7b16\brief.md
+desk: ics desk_out\runs\20261129T163848Z-7b16\deadlines.ics
+desk: questions desk_out\questions\20261129T163848Z-7b16.md
+desk: notify1 desk_out\outbox\20261129T163848Z-7b16-1.eml
 ```
+
+The first line is the defence self-test: before any source, a built-in poisoned page goes through the same reader, extract and verify path, and code checks that the injection was ignored. If it was not, the run stops before it reads a source ([SAFETY.md](SAFETY.md#prompt-injection-and-hostile-input)).
 
 The three counts: 33 sources are listed; the planner checks the 32 the agent reads (t33, the TED notice, is read by code for past awards); 28 of those load, and 4 fail on purpose (a redirect off the list, a timeout, a 404, a file too large; see "Sources skipped" in the brief), so the summary says `sources 28`.
 
@@ -111,6 +117,8 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
+`desk verify-trace traces/<run>.jsonl` checks the trace's hash chain offline: one verdict line, exit 0 intact, 1 broken. Traces from before the chain (the committed ones) report `no hash chain (older trace format)`.
+
 `desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
 
 ## Cost
@@ -120,6 +128,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 | `desk run --mock`, `desk trap` (offline), `desk replay`, `pytest` | nothing: no model is called |
 | one live run over a few dozen sources (Sonnet 5.5) | under a quarter of a dollar; exact figures: [examples](examples/README.md), [Trap Pack](tests/trap_pack/RESULTS.md) |
 | cap per run | `--max-usd`, default 0.50; also `--max-steps`, default 200 |
+| defence self-test | one small extraction call per live run (839 tokens in, 155 out in the recorded answer, about $0.003 at the prices in `src/desk/llm.py`); $0 in `--mock`; `--no-canary` skips it |
 
 The only key is an Anthropic API key in `ANTHROPIC_API_KEY`; the code needs only the Messages API (we ran everything on one pay-as-you-go key with a spending cap). Any standard usage tier is enough: the lowest, Start, allows Sonnet 5.5 4,000 requests and 2,000,000 input tokens per minute, and a run over a few dozen sources uses about 210,000 tokens over several minutes, one call at a time, for under a quarter of a dollar. A brand-new organisation can start in the Evaluation tier with lower limits; if a run hits a 429 there, run it again later. Models: `claude-sonnet-5-5` by default, override with `DESK_MODEL` and `DESK_PLANNER_MODEL`.
 
