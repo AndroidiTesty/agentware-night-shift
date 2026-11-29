@@ -111,7 +111,7 @@ Keys are kept out of the trace: any value of `ANTHROPIC_API_KEY` is replaced by 
 desk replay traces/20261127T190453Z-6bc5.jsonl
 ```
 
-The header of the output says `network: blocked in code` and `key: none`, and it lists every record the run stored.
+In a terminal the monitor's header says `network: blocked in code` and `key: none` (piped or with `--no-monitor`, like `desk run`, it prints plain lines only, and the summary line counts refused network attempts). The output lists every record the run stored and ends with the `replay check:` verdict.
 
 ## Spending and run limits
 

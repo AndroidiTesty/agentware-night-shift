@@ -307,7 +307,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("trace", help="path to traces/<run>.jsonl")
     ap.add_argument("--speed", type=float, default=4.0,
                     help="pace relative to the original run (0 = as fast as possible)")
-    ap.add_argument("--no-monitor", action="store_true", help="print a summary only")
+    ap.add_argument("--no-monitor", action="store_true",
+                    help="print a summary only (also when stdout is not a terminal)")
     args = ap.parse_args(argv)
 
     path = Path(args.trace)
@@ -317,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
     from .trace import MemoryTraceSink
 
     sink = MemoryTraceSink()
-    if args.no_monitor:
+    if args.no_monitor or not sys.stdout.isatty():  # like desk run: plain lines when piped
         report = replay(path, sink=sink, speed=0)
     else:
         from .monitor import Monitor
