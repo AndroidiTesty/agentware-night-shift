@@ -6,8 +6,8 @@
   from ``.env`` in the working folder into the environment, without
   replacing a variable that is already set and without printing anything.
 - ``RecordedClient``: answers from a JSON file of recorded responses, keyed by
-  ``purpose``, ``source_id`` and ``attempt``. No key, no network. Module C may
-  replace it with a richer mock; anything implementing ``complete`` works.
+  ``purpose``, ``source_id`` and ``attempt``. No key, no network. A test
+  helper only: ``desk run --mock`` uses ``mock_llm.MockLLM``.
 """
 from __future__ import annotations
 

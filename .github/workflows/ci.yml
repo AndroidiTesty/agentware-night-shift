@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # main: ubuntu only (private-repo minutes); ci-matrix branch and manual dispatch: all three OS
+        # main: ubuntu only (fast feedback on every push); ci-matrix branch and manual dispatch: all three OS
         os: ${{ (github.event_name == 'workflow_dispatch' || github.ref_name == 'ci-matrix') && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:

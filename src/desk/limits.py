@@ -3,8 +3,9 @@
 The runner charges usage after each step or LLM call and asks ``exceeded()``
 before the next one. A reached limit returns a plain reason string, which
 becomes ``RunResult(status=stopped, reason=...)``: a clean stop, never an
-exception. ``allows()`` answers "may I start a call that will cost about
-this much?" so a call that would blow the budget is not started at all.
+exception. ``allows()`` refuses to start a call when even a small call
+(the runner asks about 1,000 tokens) would cross a cap. Calls are not priced
+in advance, so a larger call can still end above a cap (SAFETY.md).
 
 A limit of ``None`` means unlimited; ``0`` means nothing of that kind may be
 spent. A limit is reached when usage is at or above it.

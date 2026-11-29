@@ -5,8 +5,8 @@ to real URLs and paths, and loads the recorded model answers::
 
     from desk.mock import sandbox
     with sandbox() as sb:
-        result = run(sources=sb.sources, llm=sb.llm, ...)   # module A's runner
-        sb.server.set_round(2)                               # T02/T04: second visit
+        PlannerRunner(specs=sb.sources, llm=sb.llm, ...).run()   # see mock_record.py
+        sb.server.set_round(2)                                   # T02/T04: second visit
 
 Everything the run reaches is on 127.0.0.1 or under ``tests/fixtures``.
 """
