@@ -6,6 +6,21 @@ Track: Research & Study · Team: Night Shift · License: MIT
 
 You list sources: web pages, a folder of announcement e-mails, documents, call transcripts. A model proposes deadlines, fees and eligibility rules, each with a quote. Plain code checks that the quote is in the source and states the value. What passes is *verified*, what fails is *unverified* with the reason, and two sources that disagree are both kept as *disputed*, with a question for you. The library only grows, and every step is a trace line you can replay offline.
 
+## For judges
+
+Each command runs offline with no key (after the quick start below). Each file is in this repository.
+
+| Criterion or bonus | Run | Evidence |
+|---|---|---|
+| Autonomy | `desk run --mock --no-monitor` | `traces/20261127T190453Z-6bc5.jsonl` (live planner run), `tests/test_planner.py` |
+| Usefulness | `desk run --mock`, then open `desk_out/runs/<run id>/brief.md` | [examples/README.md](examples/README.md) (live runs over six real calls, quotes checked by hand) |
+| Reliability | `desk trap tests/trap_pack/inputs` | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md), `tests/test_fetch.py` |
+| Engineering | `pytest` | [SAFETY.md](SAFETY.md) (each rule with its test), [AGENT.md](AGENT.md), `.github/workflows/ci.yml` |
+| Guardrails | `pytest tests/test_policy.py -v` | `src/desk/policy.py`, [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
+| Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
+| Kill switch | `desk run --mock --slow`, press **S** (or `desk stop`) | `tests/test_monitor_kill.py`, [examples/live_stop](examples/live_stop/README.md) |
+| Audit trail | `desk replay traces/20261127T190453Z-6bc5.jsonl` | `tests/test_replay.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
+
 ## Quick start: 60 seconds, no key
 
 You need Python 3.11+ and git. No API key, no account, no network beyond your own machine.
@@ -15,7 +30,7 @@ git clone https://github.com/AndroidiTesty/agentware-night-shift
 cd agentware-night-shift
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"            # editable: --mock reads tests/fixtures/ from this clone
 desk run --mock
 ```
 
@@ -83,7 +98,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
-Every committed run replays with no key and no network and ends with one verdict line: `desk replay <trace>`. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
+`desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
 
 ## Cost
 
@@ -103,6 +118,7 @@ The only key is `ANTHROPIC_API_KEY`; the code needs only the Messages API (we ra
 - Payment requests, links, impossible dates and sums that do not add up are marked CHECK BEFORE ACTING, not blocked.
 - Vague dates ("by Friday") get a verified quote but no calendar entry; a date without a year stays unverified.
 - Disputes are not settled, and it does not search for new calls: it reads only what you list.
+- The sum check (subtotal + VAT = total) reads English labels and 1,234.56-style numbers only; other bills are not checked, not misjudged.
 - Cost caps are checked between calls, so one call can end above the cap ([SAFETY](SAFETY.md#spending-and-run-limits)).
 - The input checks are heuristics written after the Trap Pack; a flag is a note, never a block.
 - Tested by hand on Windows 11; CI runs Linux, and macOS and Windows on demand.
