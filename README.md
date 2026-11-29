@@ -24,7 +24,7 @@ Each command runs offline with no key (after the quick start below). Each file i
 
 ## Quick start: 60 seconds, no key
 
-You need Python 3.11+ and git. No API key, no account, no network beyond your own machine.
+You need Python 3.11+ (CI tests 3.12) and git. No API key, no account, no network beyond your own machine.
 
 ```bash
 git clone https://github.com/AndroidiTesty/agentware-night-shift
