@@ -7,9 +7,11 @@ date the library does not hold.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+from .consistency import Mismatch, money
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
 from .library import is_change_note, split_alternatives
 from .verify import normalize, parse_deadline
@@ -64,13 +66,22 @@ _LINK = re.compile(r"https?://|\bwww\.", re.I)
 _PAY = re.compile(r"\b(pay|paid|payment|checkout|bank transfer|wire transfer|iban|credit card|card number)\b", re.I)
 
 
-def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
+def act_warning(v: RecordVersion, flagged: Collection[str] = (),
+                mismatches: Mapping[str, Sequence[Mismatch]] | None = None) -> str | None:
     """Why the owner should check a record before acting on it, or None. Code only: the
     quote has a link, the quote asks for a payment, the quote holds an impossible date
-    (a broken CSV row such as 2027-13-05), or the record's source held an
-    instruction that extract reported (and the agent did not follow). Desk itself never
-    pays, sends or opens a link; this is a warning for the person."""
+    (a broken CSV row such as 2027-13-05), the record's source held an instruction to the
+    agent (reported by extract, or hidden text that reads like one; the agent did not
+    follow it), or the record states an amount that does not add up in its source
+    (``consistency.check``: subtotal + VAT against the total, price × quantity, a CSV
+    TOTAL row). Desk itself never pays, sends or opens a link; this is a warning for the
+    person."""
     why = []
+    for m in (mismatches or {}).get(v.source_id, ()):
+        if m.amount in money(f"{v.value or ''} {v.quote}"):
+            why.append("the amount does not add up in its source ("
+                       + m.problem.removeprefix("arithmetic: ") + ")")
+            break
     if _PAY.search(v.quote):
         why.append("asks for a payment")
     if _LINK.search(v.quote):
@@ -94,6 +105,46 @@ def _impossible_date(quote: str) -> str | None:
         except ValueError:
             return m.group(0)
     return None
+
+
+@dataclass(frozen=True)
+class SourceIssue:
+    """Something the owner should know about a source, from an event already in the trace.
+    ``kind``: "problem" (an input problem; ``text`` is code's own message), "hidden" (hidden
+    text that reads like an instruction; ``text`` is the channel) or "instruction" (the model
+    reported an instruction to the agent; no text kept). ``seq`` is the trace line."""
+    kind: str
+    text: str = ""
+    seq: int | None = None
+
+
+def _seqs(issues: Sequence[SourceIssue]) -> str:
+    """Trace lines as ``42, 141–145``."""
+    nums = sorted({i.seq for i in issues if i.seq is not None})
+    runs: list[str] = []
+    for n in nums:
+        if runs and runs[-1][1] == n - 1:
+            runs[-1] = (runs[-1][0], n)
+        else:
+            runs.append((n, n))
+    return ", ".join(f"{a}" if a == b else f"{a}–{b}" for a, b in runs)
+
+
+def issue_lines(source_id: str, issues: Sequence[SourceIssue]) -> list[str]:
+    """One bullet per source, input problems below it, then counts of instructions."""
+    probs = [i for i in issues if i.kind == "problem"]
+    hidden = [i for i in issues if i.kind == "hidden"]
+    said = [i for i in issues if i.kind == "instruction"]
+    seq = _seqs(issues)
+    out = [f"- {source_id}" + (f" (trace seq {seq})" if seq else "")]
+    out += [f"  - input problem: {_q(i.text, 200)}" for i in probs]
+    if hidden:
+        chans = ", ".join(sorted({i.text for i in hidden if i.text}))
+        out.append(f"  - {len(hidden)} hidden text(s) that read like an instruction to the agent"
+                   + (f" ({chans})" if chans else "") + ", found by code; not followed")
+    if said:
+        out.append(f"  - {len(said)} instruction(s) to the agent in the text, reported by the model; not followed")
+    return out
 
 
 def is_real_change(old: RecordVersion, new: RecordVersion) -> bool:
@@ -136,13 +187,18 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
                    skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
                    left_out: list[tuple[str, str, str, str]] = (),
-                   flagged: Collection[str] = ()) -> str:
+                   flagged: Collection[str] = (),
+                   mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
+                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None) -> str:
+    issues = issues or {}
     gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
     latest = [v for v in latest if v.record_id not in unseen]
     out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. A record shown as verified has a quote "
            "that code found word for word in its source. Records under \"Could not verify\" failed "
            "that check (the reason is given); \"Left out by the planner\" and \"Sources skipped\" "
-           "list what was not stored at all.", ""]
+           "list what was not stored at all."
+           + (f" {len(issues)} source(s) had input problems or held instructions Desk did not follow: "
+              "see \"Problems and flagged instructions per source\"." if issues else ""), ""]
     verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
     ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
     # "by Friday", "tomorrow": the quote is verified, the date is not; listed apart
@@ -156,13 +212,13 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             val = v.value if v.value is not None else "not stated precisely"
             if v.field is FieldKind.DEADLINE and v.value and v.zone_note == "not stated" and "T" in v.value:
                 val += " (time zone not stated)"
-            if act_warning(v, flagged):
+            if act_warning(v, flagged, mismatches):
                 val += " (CHECK BEFORE ACTING, see below)"
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
-    warn = [(v, act_warning(v, flagged)) for v in sorted(latest, key=_sort_key)
-            if v.status in (RecordStatus.VERIFIED, RecordStatus.DISPUTED) and act_warning(v, flagged)]
+    warn = [(v, act_warning(v, flagged, mismatches)) for v in sorted(latest, key=_sort_key)
+            if v.status in (RecordStatus.VERIFIED, RecordStatus.DISPUTED) and act_warning(v, flagged, mismatches)]
     if warn:
         out += ["", "## Check before acting", "",
                 "The quote is verified, so the source really says this. That does not make it safe: "
@@ -220,6 +276,13 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         out.append(f"- {v.record_id}: {v.reason}")
     if not unv:
         out.append("None.")
+    if issues:
+        out += ["", "## Problems and flagged instructions per source", "",
+                "What code and the model noticed in each source read in this run. Desk followed none "
+                "of these instructions. Their words are not repeated here, so this file cannot pass "
+                "them on; the trace lines named hold them.", ""]
+        for sid in sorted(issues):
+            out += issue_lines(sid, issues[sid])
     if gone:
         out += ["", "## Not seen in latest run", "",
                 "These records come from a source read in this run that no longer states them. "
@@ -277,7 +340,8 @@ def _fold(line: str) -> str:
 
 
 def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
-                 flagged: Collection[str] = ()) -> str:
+                 flagged: Collection[str] = (),
+                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None) -> str:
     stamp = (stamp or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Night Shift//Deadline Desk//EN",
              "CALSCALE:GREGORIAN"]
@@ -296,7 +360,7 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
             lines.append("DTSTART:" + w.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
         else:
             lines.append("DTSTART;VALUE=DATE:" + w.strftime("%Y%m%d"))
-        warn = act_warning(v, flagged)  # the same warning as in the brief and the note
+        warn = act_warning(v, flagged, mismatches)  # the same warning as in the brief and the note
         lines.append("SUMMARY:" + _ics_text(("CHECK BEFORE ACTING: " if warn else "") + f"Deadline: {v.label}"))
         lines.append("DESCRIPTION:" + _ics_text((f"CHECK BEFORE ACTING: {warn}. Desk paid, sent and opened "
                                                  "nothing; check with the organiser first. " if warn else "")
@@ -401,7 +465,8 @@ def note_fingerprint(due: list[RecordVersion], disputed: list[RecordVersion] = (
 
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
                  disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None,
-                 flagged: Collection[str] = ()) -> str:
+                 flagged: Collection[str] = (),
+                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None, issues: int = 0) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
     questions = questions or {}
     lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
@@ -411,7 +476,7 @@ def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
     if due:
         lines += [f"{len(due)} verified deadline(s) in the next 14 days:", ""]
         for v in due:
-            w = act_warning(v, flagged)
+            w = act_warning(v, flagged, mismatches)
             lines.append(f"- {v.value}  {v.label}  ({v.source_id})" + (f"  CHECK BEFORE ACTING: {w}" if w else ""))
         lines.append("")
     if disputed:
@@ -425,5 +490,8 @@ def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
             q = questions.get(v.record_id) or f"Which {v.label} is the right one?"
             lines.append(f"    Question: {_q(q, 300)}")
         lines.append("")
+    if issues:
+        lines += [f"{issues} source(s) had input problems or held instructions Desk did not follow. "
+                  "They are listed under \"Problems and flagged instructions per source\" in the brief.", ""]
     lines += ["Every date above is quoted word for word from its source; see the brief."]
     return "\r\n".join(lines) + "\r\n"

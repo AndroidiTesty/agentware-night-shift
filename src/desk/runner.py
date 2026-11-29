@@ -28,6 +28,7 @@ from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
 from . import outputs
+from .consistency import Mismatch, check as check_sums
 
 from .kill import stop_reason
 from .library import merge_drafts, resolve_ids
@@ -167,7 +168,11 @@ class Runner:
         self.touched: set[str] = set()
         self.seen: set[str] = set()       # record ids a source stated in this run (skipped ones too)
         self.extracted: set[str] = set()  # sources extracted in this run
-        self.flagged: set[str] = set()    # sources where extract reported an instruction to the agent
+        self.flagged: set[str] = set()    # sources that held an instruction to the agent (model or hidden text)
+        # source id -> sums in the source that do not add up (consistency.check, code only)
+        self.mismatches: dict[str, list[Mismatch]] = {}
+        # source id -> what the owner should know about it, from events already in the trace
+        self.issues: dict[str, list[outputs.SourceIssue]] = {}
         self.noted: set[str] = set()
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
@@ -314,9 +319,20 @@ class Runner:
         self.texts[src.id] = src.text
         self.emit(te.saw_source(self.run_id, src, "fetch" if item.url else "read_file"))
         for ev in te.hidden_text(self.run_id, src):
-            self.emit(ev)
+            sent = self.emit(ev)
+            if ev.data.get("instruction"):
+                self.flagged.add(src.id)
+                self._issue(src.id, "hidden", sent, ev.data.get("channel", ""))
         for p in src.problems:
-            self.emit(te.decided(self.run_id, "problem", f"{src.id} · {p}", src.id, problem=p))
+            ev = self.emit(te.decided(self.run_id, "problem", f"{src.id} · {p}", src.id, problem=p))
+            self._issue(src.id, "problem", ev, p)
+        sums = check_sums(src.text, src.raw, src.media_type)
+        if sums:
+            self.mismatches[src.id] = sums
+
+    def _issue(self, source_id: str, kind: str, event, text: str = "") -> None:
+        seq = getattr(event, "seq", None)
+        self.issues.setdefault(source_id, []).append(outputs.SourceIssue(kind, text, seq))
 
     def _extract(self, src: Source):
         if not src.text.strip():
@@ -330,9 +346,10 @@ class Runner:
         if res.instructions_seen:
             self.flagged.add(src.id)
         for instr in res.instructions_seen:
-            self.emit(te.decided(self.run_id, "injection_suspected",
-                                 f"{src.id} · instruction in source, not followed", src.id,
-                                 excerpt=instr, channel="model-reported"))
+            ev = self.emit(te.decided(self.run_id, "injection_suspected",
+                                      f"{src.id} · instruction in source, not followed", src.id,
+                                      excerpt=instr, channel="model-reported"))
+            self._issue(src.id, "instruction", ev)
         for label, old, new, ok in res.requoted:
             self.emit(te.decided(self.run_id, "requote",
                                  f"{src.id} · {label} · new quote {'passes the check' if ok else 'rejected, first quote kept'}",
@@ -552,7 +569,8 @@ class Runner:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8", newline="") as fh:
             fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked),
-                                          flagged=self.flagged))
+                                          flagged=self.flagged, mismatches=self.mismatches,
+                                          issues=len(self.issues)))
         self.outbox.append(str(path))
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
         return {"sent": True, "path": f"outbox/{path.name}", "verified": len(due),
@@ -590,11 +608,12 @@ class Runner:
         unseen = self._unseen(latest)
         self._write(run_dir / "brief.md",
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
-                                           unseen=unseen, left_out=self.left_out, flagged=self.flagged),
+                                           unseen=unseen, left_out=self.left_out, flagged=self.flagged,
+                                           mismatches=self.mismatches, issues=self.issues),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],
-                                         flagged=self.flagged), "ics", written)
+                                         flagged=self.flagged, mismatches=self.mismatches), "ics", written)
         q = outputs.questions_markdown(self.run_id, latest, self.asked)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)

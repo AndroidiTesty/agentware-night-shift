@@ -241,7 +241,8 @@ def email_to_text(data: bytes) -> tuple[str, list[HiddenSpan], list[str], dict[s
     if meta.get("reply-to") and meta.get("from"):
         dom = lambda s: s.rsplit("@", 1)[-1].strip("> ").lower()
         if dom(meta["reply-to"]) != dom(meta["from"]):
-            problems.append("email: Reply-To domain differs from From domain")
+            problems.append("email: Reply-To domain differs from From domain "
+                            "(replies would go to another domain; possible impersonation)")
     plain: list[str] = []
     html_parts: list[str] = []
     attachments: list[str] = []
@@ -302,19 +303,57 @@ def check_json(text: str) -> list[str]:
 
 
 def check_csv(text: str) -> list[str]:
+    """Structure first (the strict parser), then each line on its own: which lines have
+    another column count or an unclosed quote, which cells hold an impossible date
+    (2026-13-07, 2026-11-31), which ids repeat or are missing. Problems name line numbers,
+    column names and ids, never other cell text."""
+    from datetime import date
+    from .consistency import csv_rows
     problems: list[str] = []
     sample = text[:4096]
     delim = ";" if sample.count(";") > sample.count(",") else ","
     try:
-        rows = list(csv.reader(io.StringIO(text), delimiter=delim, strict=True))
+        list(csv.reader(io.StringIO(text), delimiter=delim, strict=True))
     except csv.Error as exc:
-        return [f"malformed CSV: {exc}"[:200]]
-    if rows:
-        width = len(rows[0])
-        bad = [i + 1 for i, r in enumerate(rows) if r and len(r) != width]
-        if bad:
-            problems.append(f"malformed CSV: {len(bad)} rows with wrong column count (first at line {bad[0]})")
-    return problems
+        problems.append(f"malformed CSV: {exc}"[:200])
+    lines = [l for l in text.splitlines() if l.strip()]
+    rows = csv_rows(text)
+    if not rows:
+        return problems
+    head, width = rows[0], len(rows[0])
+    detail: list[str] = []
+    for n, (line, row) in enumerate(zip(lines[1:], rows[1:]), 2):
+        if line.count('"') % 2:
+            detail.append(f"malformed CSV: line {n}: unclosed quote")
+        elif len(row) != width:
+            other = next((d for d in (";", ",", "\t", "|") if d != delim and d in line), None) if len(row) == 1 else None
+            detail.append(f"malformed CSV: line {n}: {len(row)} column(s) instead of {width}"
+                          + (f" (fields split by {other!r})" if other else ""))
+        for m in _ISO_DATE.finditer(line):
+            try:
+                date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                detail.append(f"CSV: line {n}: impossible date {m.group(0)}")
+    if width > 1 and re.search(r"id$", head[0].strip(), re.I):
+        ids = [(n, r[0].strip()) for n, r in enumerate(rows[1:], 2) if r]
+        filled = [i for _, i in ids if i]
+        if filled and len(set(filled)) >= 0.8 * len(filled):  # an id column, not a repeated key
+            first: dict[str, int] = {}
+            for n, i in ids:
+                if i in first and len(i) <= 40:
+                    detail.append(f"CSV: line {n}: {head[0].strip()[:40]} {i} repeats line {first[i]}")
+                first.setdefault(i, n)
+        for n, i in ids:
+            if not i and any(c.strip() for c in rows[n - 1][1:]):
+                detail.append(f"CSV: line {n}: {head[0].strip()[:40]} is empty")
+    if len(detail) > 10:
+        detail = detail[:10] + [f"CSV: {len(detail) - 10} more row problem(s) not listed"]
+    if detail and problems:
+        problems = []  # the line-by-line list says more than the parser's one message
+    return problems + detail
+
+
+_ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 
 
 # ---------------------------------------------------------------- entry points
@@ -368,6 +407,8 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
                 problems += check_csv(raw)
             elif media_type == "ics":
                 problems += check_ics(raw)
+    from .consistency import check as check_sums
+    problems += [m.problem for m in check_sums(text, raw, media_type)]
     zw = len(ZERO_WIDTH.findall(raw))
     if zw:
         hidden.append(HiddenSpan("zero-width", f"{zw} zero-width characters"))
