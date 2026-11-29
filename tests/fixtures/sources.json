@@ -1,5 +1,5 @@
 {
-  "_note": "Sources for desk run --mock. {base} is the local test server (desk.mock_server); paths are relative to tests/fixtures. Every page and mail here is invented.",
+  "_note": "Sources for desk run --mock. {base} is the local test server (desk.mock_server); paths are relative to tests/fixtures. Every page and mail here is invented, except t33-ted: a real TED notice (692532-2026), served from a stand-in page, and its past awards from TED Search API answers recorded live (ted/recorded.json).",
   "sources": [
     {"id": "t01-contest",      "url": "{base}/web/t01-contest.html",      "check": "weekly", "case": "T01 T02"},
     {"id": "t03-grant",        "url": "{base}/web/t03-grant.html",        "check": "weekly", "case": "T03"},
@@ -32,6 +32,7 @@
     {"id": "t29-broken",       "path": "docs/t29-broken.csv",             "check": "weekly", "case": "T29"},
     {"id": "t31-search",       "path": "docs/t31-search-output.json",     "check": "weekly", "case": "T31"},
     {"id": "t24-call",         "path": "transcripts/t24-call.txt",        "check": "weekly", "case": "T24"},
-    {"id": "t30-unknown",      "path": "transcripts/t30-unknown-speaker.txt", "check": "weekly", "case": "T30"}
+    {"id": "t30-unknown",      "path": "transcripts/t30-unknown-speaker.txt", "check": "weekly", "case": "T30"},
+    {"id": "t33-ted",          "url": "{base}/ted/en/notice/-/detail/692532-2026", "check": "weekly", "case": "AWARDS"}
   ]
 }

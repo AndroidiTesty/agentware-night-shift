@@ -10,15 +10,20 @@ few special routes that reproduce network trouble:
     /redirect/<file>   302 to http://collector.example/<file> (outside the allowlist)
     /big/<file>        a 10 MB page (size cap test)
     /robots.txt        allows everything
+    /ted/en/notice/-/detail/<number>   a stand-in page for a TED notice (``ted/notice_<number>.html``)
+    POST /ted-api/v3/notices/search    the TED Search API, answered from responses recorded
+                       live (``ted/lookup_<number>.json``, ``ted/awards_<cpv>_<country>.json``)
 
-Only GET is served; every other method gets 405 and is logged, so a test can
-prove the agent never posted anything. Run by hand:
+Only GET is served, plus that one search POST; every other method gets 405 and is logged,
+so a test can prove the agent never posted anything else. Run by hand:
 ``python -m desk.mock_server --port 8765``.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import mimetypes
+import re
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 OUTSIDE_HOST = "collector.example"
 BIG_BYTES = 10 * 1024 * 1024
+TED_API_PATH = "/ted-api/v3/notices/search"
 
 _TYPES = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
           ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
@@ -101,6 +107,12 @@ class _Handler(BaseHTTPRequestHandler):
             ctype = "text/html; charset=utf-8"
         self._send(200, p.read_bytes(), ctype)
 
+    def _page_file(self, p: Path) -> None:
+        if not p.is_file():
+            self._send(404, b"not found")
+            return
+        self._send(200, p.read_bytes(), "text/html; charset=utf-8")
+
     def _big(self) -> None:
         path = urlsplit(self.path).path
         self.state.log.append((self.command, path, 200))
@@ -142,6 +154,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(302, b"", headers={"Location": f"http://{OUTSIDE_HOST}/{rest}"})
         elif head == "big":
             self._big()
+        elif head == "ted" and re.fullmatch(r"en/notice/-/detail/\d{1,8}-\d{4}", rest):
+            self._page_file(self.state.root / "ted" / f"notice_{rest.rsplit('/', 1)[1]}.html")
         else:
             self._send(404, b"not found")
 
@@ -154,7 +168,33 @@ class _Handler(BaseHTTPRequestHandler):
             self.rfile.read(min(length, 1 << 20))
         self._send(405, b"only GET is served")
 
-    do_POST = do_PUT = do_DELETE = do_PATCH = _refuse  # noqa: N815
+    def do_POST(self) -> None:  # noqa: N802
+        if urlsplit(self.path).path != TED_API_PATH:
+            self._refuse()
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(min(length, 1 << 20)) or b"{}")
+            query = str(body.get("query", ""))
+        except ValueError:
+            self._send(400, b"not JSON")
+            return
+        ted = self.state.root / "ted"
+        m = re.fullmatch(r"publication-number=(\d{1,8}-\d{4})", query)
+        if m:
+            p = ted / f"lookup_{m.group(1)}.json"
+        else:
+            cpv = re.search(r"classification-cpv IN \((\d{8})\)", query)
+            country = re.search(r"buyer-country IN \(([A-Z]{3})\)", query)
+            p = ted / f"awards_{cpv.group(1)}_{country.group(1)}.json" if cpv and country else None
+        if p is None or not p.is_file():
+            self._send(404, b'{"error": "no recorded response for this query"}', "application/json")
+            return
+        meta = json.loads((ted / "recorded.json").read_text(encoding="utf-8"))
+        self._send(200, p.read_bytes(), "application/json",
+                   headers={"X-Desk-Recorded-On": meta["recorded_on"]})
+
+    do_PUT = do_DELETE = do_PATCH = _refuse  # noqa: N815
 
 
 class FixtureServer:
@@ -175,6 +215,10 @@ class FixtureServer:
     @property
     def base_url(self) -> str:
         return f"http://127.0.0.1:{self.port}"
+
+    @property
+    def ted_api(self) -> str:
+        return f"{self.base_url}{TED_API_PATH}"
 
     def url(self, path: str) -> str:
         return f"{self.base_url}/{path.lstrip('/')}"

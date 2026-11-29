@@ -77,6 +77,7 @@ def _run(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 3
     notes: list[str] = []
+    awards_cfg: dict = {}  # mock: the local stand-in for TED and its search API
     planner_llm = None
     use_planner = not args.fixed
     with ExitStack() as stack:
@@ -114,6 +115,8 @@ def _run(args: argparse.Namespace) -> int:
                                                  kill_switch=kill,
                                                  llm_delay_s=1.5 if args.slow else 0.0))
                 specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
+                awards_cfg = {"ted_hosts": sb.ted_hosts, "ted_api": sb.ted_api,
+                              "awards_today": sb.ted_recorded_on}
                 notes.append(f"{sb.mode_label} | fixture server {sb.base_url}")
                 if args.live_planner:
                     planner_llm = _live_client("DESK_PLANNER_MODEL")
@@ -149,14 +152,15 @@ def _run(args: argparse.Namespace) -> int:
             elif planner_llm is not None:
                 planner_llm = RecordingLLM(planner_llm)
                 recorders.append(planner_llm)
-        policy = DeskPolicy.from_sources(specs, sandbox=out, owner=args.owner or owner or DEFAULT_OWNER)
+        policy = DeskPolicy.from_sources(specs, sandbox=out, owner=args.owner or owner or DEFAULT_OWNER,
+                                         search_endpoints=[awards_cfg["ted_api"]] if awards_cfg else ())
         library = AppendOnlyLibrary(policy.library_path, policy=policy)
         limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
         trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl"),
                                                    roots=(Path.cwd(), out)))
         common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
                       limits=limits, out_dir=out, run_id=run_id, mode=mode,
-                      trigger=getattr(args, "trigger", "manual"))
+                      trigger=getattr(args, "trigger", "manual"), **awards_cfg)
         runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
         if use_planner and hasattr(planner_llm, "bind"):
             planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates
