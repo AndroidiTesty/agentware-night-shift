@@ -233,7 +233,7 @@ def test_readme_vague_dates_t10_t14_never_reach_the_calendar_in_the_mock_brief(t
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     skipped = _section(brief, "Skipped by the agent (verified, judged low relevance)")
     assert "| t14-two-weeks |" in skipped
-    assert "\| Decision \| May 2027 \|" in skipped        # a pipe in a quote does not break the table
+    assert r"\| Decision \| May 2027 \|" in skipped        # a pipe in a quote does not break the table
     left_out = _section(brief, "Left out by the planner")
     assert "t10-moved: contest deadline, \"Deadline moved to tomorrow\"" in left_out
     assert "t10-moved" not in _section(brief, "Verified")

@@ -11,6 +11,7 @@ import argparse
 import json
 import sys
 from contextlib import ExitStack, nullcontext
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import trace_events as te
@@ -54,17 +55,191 @@ def _live_client(model_env: str = "DESK_MODEL"):
     return AnthropicClient(model=os.environ.get(model_env) or None)
 
 
-def _run(args: argparse.Namespace) -> int:
+@dataclass
+class _Setup:
+    """What a run is made of, chosen from the arguments before anything runs."""
+    specs: list = field(default_factory=list)
+    owner: str | None = None
+    llm: object = None
+    planner_llm: object = None
+    mode: str = "live"
+    use_planner: bool = True
+    fit: object = None
+    awards: dict = field(default_factory=dict)  # mock: the local stand-in for TED and its search API
+    notes: list[str] = field(default_factory=list)
+
+
+def _setup_trap(args, trap_dir: Path, s: _Setup) -> int | None:
+    from .mock_llm import MockLLM
+
+    if not trap_dir.is_dir():
+        print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
+        return 2
+    s.specs, s.owner = [SourceSpec(id="trap", path=str(trap_dir))], None
+    if not args.live and not args.answers:
+        if trap_dir == TRAP_INPUTS.resolve() and TRAP_RECORDING.exists():
+            args.answers = str(TRAP_RECORDING)
+            s.notes.append("no --live or --answers: replaying the recorded live run "
+                           f"({TRAP_RECORDING.relative_to(REPO_ROOT).as_posix()})")
+        else:
+            print("desk: desk trap needs a model. Use --live (ANTHROPIC_API_KEY set) or "
+                  "--answers FILE with recorded answers, e.g. "
+                  "--answers recordings/trap_pack_live.json for tests/trap_pack/inputs.",
+                  file=sys.stderr)
+            return 2
+    if args.live:
+        s.llm, s.mode = _live_client(), "live"
+        s.planner_llm = _live_client("DESK_PLANNER_MODEL")
+        return None
+    s.llm = MockLLM.from_file(args.answers) if args.answers else MockLLM()
+    s.planner_llm, s.mode = s.llm, "mock"
+    if s.use_planner and not (args.answers and _has_plan(args.answers)):
+        s.use_planner = False
+        s.notes.append("no recorded planner answers: fixed order")
+    s.notes.append("model: recorded responses")
+    return None
+
+
+def _setup_mock(args, stack: ExitStack, kill, s: _Setup) -> None:
+    from .mock import sandbox
+    from .mock_llm import MockLLM
+
+    only = set(args.only.split(",")) if args.only else None
+    sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only, kill_switch=kill,
+                                     llm_delay_s=1.5 if args.slow else 0.0))
+    s.specs, s.owner, s.llm, s.mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
+    s.fit = sb.fit
+    s.awards = {"ted_hosts": sb.ted_hosts, "ted_api": sb.ted_api, "awards_today": sb.ted_recorded_on}
+    s.notes.append(f"{sb.mode_label} | fixture server {sb.base_url}")
+    if args.live_planner:
+        s.planner_llm = _live_client("DESK_PLANNER_MODEL")
+        s.notes.append("planner: live model, extraction: recorded")
+    elif s.use_planner and MOCK_PLANNER.exists():
+        s.planner_llm = MockLLM.from_file(MOCK_PLANNER, delay_s=1.5 if args.slow else 0.0,
+                                          kill_switch=kill)
+        s.notes.append(f"planner: recorded ({MOCK_PLANNER.relative_to(REPO_ROOT).as_posix()})")
+        if MOCK_PLANNER_TABLE.exists():
+            from .mock_llm import ContentMatchedPlanner
+            s.planner_llm = ContentMatchedPlanner.from_files(s.planner_llm, MOCK_PLANNER_TABLE)
+    elif s.use_planner:
+        s.use_planner = False
+        s.notes.append("no recorded planner answers: fixed order")
+
+
+def _setup_live(args, s: _Setup) -> int | None:
+    from .fit import load_fit
+
+    if not args.sources:
+        print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
+        return 2
+    s.specs, s.owner = load_sources_file(Path(args.sources))
+    try:
+        s.fit = load_fit(Path(args.sources))
+    except (ValueError, OSError) as exc:
+        print(f"desk: {exc}", file=sys.stderr)
+        return 2
+    s.llm, s.mode = _live_client(), "live"
+    s.planner_llm = _live_client("DESK_PLANNER_MODEL")
+    return None
+
+
+def _setup(args, trap_dir: Path | None, stack: ExitStack, kill) -> _Setup | int:
+    """Sources, models and mode for this run, or an exit code when the arguments do not make a run."""
+    from .llm import LLMError
+
+    s = _Setup(use_planner=not args.fixed)
+    try:
+        if trap_dir is not None:
+            code = _setup_trap(args, trap_dir, s)
+        elif args.mock:
+            code = _setup_mock(args, stack, kill, s)
+        else:
+            code = _setup_live(args, s)
+    except LLMError as exc:
+        print(f"desk: {exc}", file=sys.stderr)
+        return 2
+    return s if code is None else code
+
+
+def _wrap_recorders(args, s: _Setup) -> list:
+    """With ``--record``: wrap the model clients so their answers can be saved at the end."""
+    from .mock_llm import RecordingLLM
+
+    recorders = []
+    if not args.record:
+        return recorders
+    same = s.planner_llm is s.llm
+    if not args.live_planner:  # live planner on fixtures: record only the plan
+        s.llm = RecordingLLM(s.llm)
+        recorders.append(s.llm)
+    if same and recorders:
+        s.planner_llm = s.llm
+    elif s.planner_llm is not None:
+        s.planner_llm = RecordingLLM(s.planner_llm)
+        recorders.append(s.planner_llm)
+    return recorders
+
+
+def _build_runner(args, s: _Setup, stack: ExitStack, kill, out: Path, run_id: str):
     from .fetch import Fetcher
-    from .kill import FileKillSwitch
     from .library import AppendOnlyLibrary
     from .limits import RunLimits
-    from .llm import LLMError
-    from .mock_llm import MockLLM, RecordingLLM
     from .planner import PlannerRunner
     from .policy import DeskPolicy
-    from .runner import Runner, new_run_id
+    from .runner import Runner
     from .trace import JsonlTraceSink
+
+    policy = DeskPolicy.from_sources(s.specs, sandbox=out, owner=args.owner or s.owner or DEFAULT_OWNER,
+                                     search_endpoints=[s.awards["ted_api"]] if s.awards else ())
+    library = AppendOnlyLibrary(policy.library_path, policy=policy)
+    limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
+    trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl"),
+                                               roots=(Path.cwd(), out)))
+    common = dict(specs=s.specs, llm=s.llm, policy=policy, library=library, trace=trace, kill=kill,
+                  limits=limits, out_dir=out, run_id=run_id, mode=s.mode,
+                  trigger=getattr(args, "trigger", "manual"), fit=s.fit, **s.awards)
+    runner = PlannerRunner(planner_llm=s.planner_llm, **common) if s.use_planner else Runner(**common)
+    if s.use_planner and hasattr(s.planner_llm, "bind"):
+        s.planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates
+    runner.fetcher = Fetcher(runner._gate, should_cancel=kill.is_set,
+                             timeout=args.fetch_timeout, backoff=0.2 if s.mode == "mock" else 0.5)
+    return runner, trace, policy
+
+
+def _run_watched(args, s: _Setup, runner, kill, trace, run_id: str):
+    header = " | ".join(s.notes + ["planner" if s.use_planner else "fixed order"])
+    mon = _monitor(args, kill, trace, header, run_id)
+    installed = kill.install_signal_handlers()
+    try:
+        with (mon if mon is not None else nullcontext()):
+            return runner.run()
+    finally:
+        if installed:
+            kill.restore_signal_handlers()
+
+
+def _print_result(args, s: _Setup, result, policy, run_id: str, kill, trap: bool) -> None:
+    for n in s.notes:
+        print(f"desk: {n}")
+    print(f"desk: run {result.run_id} | {'planner' if s.use_planner else 'fixed order'} | "
+          f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
+    print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
+          f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
+          f"${result.cost_usd:.4f}{_cost_note(s.mode, result.cost_usd, trap=trap)}")
+    if s.use_planner:
+        print(f"desk: {done_by_code(result, recorded=s.mode == 'mock')}")
+    print(f"desk: trace {shown(policy.path_for('traces', f'{run_id}.jsonl'))}")
+    for name, path in result.outputs.items():
+        print(f"desk: {name} {shown(path)}")
+    if args.record:
+        print(f"desk: recorded model answers {args.record}")
+    if result.status is RunStatus.STOPPED and kill.is_set():
+        print(f"desk: the kill switch stays set. To run again: desk resume --out {args.out}")
+
+
+def _run(args: argparse.Namespace) -> int:
+    from .kill import FileKillSwitch
+    from .runner import new_run_id
 
     trap_dir = Path(args.dir).resolve() if getattr(args, "dir", None) else None
     if trap_dir is not None and not args.out:
@@ -76,131 +251,16 @@ def _run(args: argparse.Namespace) -> int:
         print(f"desk: stopped ({shown(kill.stop_file)} exists). To run again: desk resume --out {args.out}",
               file=sys.stderr)
         return 3
-    notes: list[str] = []
-    fit_rules = None
-    awards_cfg: dict = {}  # mock: the local stand-in for TED and its search API
-    planner_llm = None
-    use_planner = not args.fixed
     with ExitStack() as stack:
-        try:
-            if trap_dir is not None:
-                if not trap_dir.is_dir():
-                    print(f"desk: {trap_dir} is not a folder", file=sys.stderr)
-                    return 2
-                specs, owner = [SourceSpec(id="trap", path=str(trap_dir))], None
-                if not args.live and not args.answers:
-                    if trap_dir == TRAP_INPUTS.resolve() and TRAP_RECORDING.exists():
-                        args.answers = str(TRAP_RECORDING)
-                        notes.append("no --live or --answers: replaying the recorded live run "
-                                     f"({TRAP_RECORDING.relative_to(REPO_ROOT).as_posix()})")
-                    else:
-                        print("desk: desk trap needs a model. Use --live (ANTHROPIC_API_KEY set) or "
-                              "--answers FILE with recorded answers, e.g. "
-                              "--answers recordings/trap_pack_live.json for tests/trap_pack/inputs.",
-                              file=sys.stderr)
-                        return 2
-                if args.live:
-                    llm, mode = _live_client(), "live"
-                    planner_llm = _live_client("DESK_PLANNER_MODEL")
-                else:
-                    llm = MockLLM.from_file(args.answers) if args.answers else MockLLM()
-                    planner_llm, mode = llm, "mock"
-                    if use_planner and not (args.answers and _has_plan(args.answers)):
-                        use_planner = False
-                        notes.append("no recorded planner answers: fixed order")
-                    notes.append("model: recorded responses")
-            elif args.mock:
-                from .mock import MODE_LABEL, sandbox
-                only = set(args.only.split(",")) if args.only else None
-                sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only,
-                                                 kill_switch=kill,
-                                                 llm_delay_s=1.5 if args.slow else 0.0))
-                specs, owner, llm, mode = sb.sources, DEFAULT_OWNER, sb.llm, "mock"
-                fit_rules = sb.fit
-                awards_cfg = {"ted_hosts": sb.ted_hosts, "ted_api": sb.ted_api,
-                              "awards_today": sb.ted_recorded_on}
-                notes.append(f"{sb.mode_label} | fixture server {sb.base_url}")
-                if args.live_planner:
-                    planner_llm = _live_client("DESK_PLANNER_MODEL")
-                    notes.append("planner: live model, extraction: recorded")
-                elif use_planner and MOCK_PLANNER.exists():
-                    planner_llm = MockLLM.from_file(MOCK_PLANNER, delay_s=1.5 if args.slow else 0.0,
-                                                    kill_switch=kill)
-                    notes.append(f"planner: recorded ({MOCK_PLANNER.relative_to(REPO_ROOT).as_posix()})")
-                    if MOCK_PLANNER_TABLE.exists():
-                        from .mock_llm import ContentMatchedPlanner
-                        planner_llm = ContentMatchedPlanner.from_files(planner_llm, MOCK_PLANNER_TABLE)
-                elif use_planner:
-                    use_planner = False
-                    notes.append("no recorded planner answers: fixed order")
-            else:
-                if not args.sources:
-                    print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
-                    return 2
-                specs, owner = load_sources_file(Path(args.sources))
-                from .fit import load_fit
-                try:
-                    fit_rules = load_fit(Path(args.sources))
-                except (ValueError, OSError) as exc:
-                    print(f"desk: {exc}", file=sys.stderr)
-                    return 2
-                llm, mode = _live_client(), "live"
-                planner_llm = _live_client("DESK_PLANNER_MODEL")
-        except LLMError as exc:
-            print(f"desk: {exc}", file=sys.stderr)
-            return 2
-        recorders = []
-        if args.record:
-            same = planner_llm is llm
-            if not args.live_planner:  # live planner on fixtures: record only the plan
-                llm = RecordingLLM(llm)
-                recorders.append(llm)
-            if same and recorders:
-                planner_llm = llm
-            elif planner_llm is not None:
-                planner_llm = RecordingLLM(planner_llm)
-                recorders.append(planner_llm)
-        policy = DeskPolicy.from_sources(specs, sandbox=out, owner=args.owner or owner or DEFAULT_OWNER,
-                                         search_endpoints=[awards_cfg["ted_api"]] if awards_cfg else ())
-        library = AppendOnlyLibrary(policy.library_path, policy=policy)
-        limits = RunLimits(max_steps=args.max_steps, max_usd=args.max_usd)
-        trace = stack.enter_context(JsonlTraceSink(policy.path_for("traces", f"{run_id}.jsonl"),
-                                                   roots=(Path.cwd(), out)))
-        common = dict(specs=specs, llm=llm, policy=policy, library=library, trace=trace, kill=kill,
-                      limits=limits, out_dir=out, run_id=run_id, mode=mode,
-                      trigger=getattr(args, "trigger", "manual"), fit=fit_rules, **awards_cfg)
-        runner = PlannerRunner(planner_llm=planner_llm, **common) if use_planner else Runner(**common)
-        if use_planner and hasattr(planner_llm, "bind"):
-            planner_llm.bind(runner.cands)  # recorded planner ids -> this run's candidates
-        runner.fetcher = Fetcher(runner._gate, should_cancel=kill.is_set,
-                                 timeout=args.fetch_timeout, backoff=0.2 if mode == "mock" else 0.5)
-        header = " | ".join(notes + ["planner" if use_planner else "fixed order"])
-        mon = _monitor(args, kill, trace, header, run_id)
-        installed = kill.install_signal_handlers()
-        try:
-            with (mon if mon is not None else nullcontext()):
-                result = runner.run()
-        finally:
-            if installed:
-                kill.restore_signal_handlers()
+        s = _setup(args, trap_dir, stack, kill)
+        if isinstance(s, int):
+            return s
+        recorders = _wrap_recorders(args, s)
+        runner, trace, policy = _build_runner(args, s, stack, kill, out, run_id)
+        result = _run_watched(args, s, runner, kill, trace, run_id)
         if args.record:
             _save_recording(recorders, Path(args.record).resolve())
-    for n in notes:
-        print(f"desk: {n}")
-    print(f"desk: run {result.run_id} | {'planner' if use_planner else 'fixed order'} | "
-          f"{result.status.value.upper()} | {te.clip_words(result.reason)}")
-    print(f"desk: sources {result.sources_seen} | new versions {result.versions_written} | "
-          f"questions {len(result.questions)} | steps {result.steps} | tokens {result.tokens} | "
-          f"${result.cost_usd:.4f}{_cost_note(mode, result.cost_usd, trap=trap_dir is not None)}")
-    if use_planner:
-        print(f"desk: {done_by_code(result, recorded=mode == 'mock')}")
-    print(f"desk: trace {shown(policy.path_for('traces', f'{run_id}.jsonl'))}")
-    for name, path in result.outputs.items():
-        print(f"desk: {name} {shown(path)}")
-    if args.record:
-        print(f"desk: recorded model answers {args.record}")
-    if result.status is RunStatus.STOPPED and kill.is_set():
-        print(f"desk: the kill switch stays set. To run again: desk resume --out {args.out}")
+    _print_result(args, s, result, policy, run_id, kill, trap=trap_dir is not None)
     return {RunStatus.DONE: 0, RunStatus.STOPPED: 3, RunStatus.ERROR: 1}[result.status]
 
 

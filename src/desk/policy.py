@@ -149,10 +149,6 @@ class DeskPolicy:
         return cls(sandbox=Path(sandbox), owner=owner, allowed_hosts=frozenset(hosts),
                    input_roots=tuple(roots), search_endpoints=frozenset(searches))
 
-    @property
-    def allowed_actions(self) -> frozenset[Action]:
-        return frozenset(self._table)
-
     def path_for(self, area: str, *parts: str) -> Path:
         """A path inside one sandbox area, e.g. ``path_for("outbox", "x.eml")``."""
         if area not in SANDBOX_DIRS:

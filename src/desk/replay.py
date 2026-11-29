@@ -26,7 +26,7 @@ from typing import Any, Callable, Iterator
 
 from .contracts import (
     Action, EventType, LLMRequest, LLMResponse, PolicyDecision, RecordVersion,
-    RunResult, RunStatus, Source, TraceEvent, TraceSink,
+    RunResult, RunStatus, TraceEvent, TraceSink,
 )
 from . import trace_events as te
 from .trace import read_trace
@@ -111,15 +111,6 @@ def records_from_trace(events: list[TraceEvent]) -> list[RecordVersion]:
     for e in events:
         if e.type == EventType.GOT and e.tool == "library_append" and "version" in e.data:
             out.append(RecordVersion.from_dict(e.data["version"]))
-    return out
-
-
-def sources_from_trace(events: list[TraceEvent]) -> dict[str, Source]:
-    out: dict[str, Source] = {}
-    for e in events:
-        if e.type == EventType.SAW and isinstance(e.data.get("source"), dict):
-            s = Source.from_dict(e.data["source"])
-            out[s.id] = s
     return out
 
 

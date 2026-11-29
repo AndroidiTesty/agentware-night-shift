@@ -101,7 +101,7 @@ def test_trace_stores_paths_relative_to_working_folder_or_sandbox(tmp_path):
                                    "outputs": {"brief": str(sandbox / "runs" / "r1" / "brief.md")},
                                    "far": str(elsewhere / "c.txt"),
                                    "url": "http://127.0.0.1:8765/web/t01.html",
-                                   "text": "see C:\inbox for details"}))
+                                   "text": r"see C:\inbox for details"}))
     line = p.read_text(encoding="utf-8")
     d = read_trace(p)[0].data
     assert d["path"] == "inbox/a.eml"
@@ -109,7 +109,7 @@ def test_trace_stores_paths_relative_to_working_folder_or_sandbox(tmp_path):
     assert d["outputs"]["brief"] == "runs/r1/brief.md"
     assert d["far"] == str(elsewhere / "c.txt")  # outside both roots: unchanged
     assert d["url"] == "http://127.0.0.1:8765/web/t01.html"
-    assert d["text"] == "see C:\inbox for details"
+    assert d["text"] == r"see C:\inbox for details"
     assert json.dumps(str(work))[1:-1] not in line and json.dumps(str(sandbox))[1:-1] not in line
 
 

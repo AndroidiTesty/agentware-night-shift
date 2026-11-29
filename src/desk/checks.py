@@ -309,7 +309,6 @@ _HEAD_UNIT = re.compile(r"[(\[]\s*(°?\s*[A-Za-z€$£]{1,4})\s*[)\]]\s*$|[_\s-]
 _UNIT_COL = re.compile(r"^(unit|units|uom|unit_of_measure)$", re.I)
 _TEMP = re.compile(r"temp", re.I)
 _NONNEG = re.compile(r"humid|pct|percent|%|count|qty|quantity|price|amount|fee|cost|\bage\b|stock|visit|attendee|seats", re.I)
-_SIGNED = re.compile(r"amount|fee|cost", re.I)  # bank exports sign these on purpose
 # a price may be negative on a discount row: judged like a fee, only when rare in a long column
 _ALWAYS = re.compile(r"humid|pct|percent|%|count|qty|quantity|\bage\b|stock|visit|attendee|seats", re.I)
 # above 100 % only where a share cannot pass the whole (a score, attendance or load can)

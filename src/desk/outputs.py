@@ -286,28 +286,9 @@ def _kept_note(v: RecordVersion) -> str:
             "over a listing site.")
 
 
-def brief_markdown(run_id: str, latest: list[RecordVersion],
-                   changes: list[tuple[RecordVersion | None, RecordVersion]],
-                   skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
-                   left_out: list[tuple[str, str, str, str]] = (),
-                   flagged: Collection[str] = (),
-                   mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
-                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
-                   today: date | None = None, texts: Mapping[str, str] | None = None,
-                   fits: Mapping[str, "Fit"] | None = None, fit_rules=None,
-                   awards: Sequence[Mapping] | None = None) -> str:
-    issues = issues or {}
-    fits = fits or {}
-    texts = texts or {}
-    gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
-    latest = [v for v in latest if v.record_id not in unseen]
-    out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. A record shown as verified has a quote "
-           "that code found word for word in its source. Records under \"Could not verify\" failed "
-           "that check (the reason is given); \"Left out by the planner\" and \"Sources skipped\" "
-           "list what was not stored at all."
-           + (f" {len(issues)} source(s) had input problems or held instructions Desk did not follow: "
-              "see \"Problems and flagged instructions per source\"." if issues else ""), ""]
-    out += digest_markdown(latest, today or datetime.now(timezone.utc).date(), flagged, mismatches, texts, fits)
+def _verified_groups(latest: list[RecordVersion], fits: Mapping[str, "Fit"],
+                     mismatches: Mapping[str, Sequence[Mismatch]] | None):
+    """Verified records split as the brief lists them: (verified, vague, held, other dates)."""
     verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED),
                       key=lambda v: (_fit_rank(v, fits), _sort_key(v)))
     ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
@@ -318,54 +299,85 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     held = [v for v in ver if sum_mismatch(v, mismatches) is not None]
     ver = [v for v in ver if v not in held]
     other = [v for v in verified if v.field is FieldKind.DEADLINE and not v.is_deadline]
-    out += ["## Verified", ""]
-    if ver:
-        out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
-        for v in ver:
-            val = v.value if v.value is not None else "not stated precisely"
-            val += "".join(f" ({f})" for f in regional.flags(v, texts.get(v.source_id)))
-            if act_warning(v, flagged, mismatches):
-                val += " (CHECK BEFORE ACTING, see below)"
-            if v.source_id in fits and fits[v.source_id].status == "does not fit":
-                val += " (DOES NOT FIT your limits, see below)"
-            out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
-    else:
-        out.append("Nothing verified yet.")
-    if fit_rules is not None:
-        out += [""] + fit_markdown(fits, fit_rules)
-    if held:
-        out += ["", f"{len(held)} record(s) with a verified quote are not listed here: the amount "
-                "they state does not add up in their own source. They are under \"Check before acting\"."]
+    return ver, vague, held, other
+
+
+def _brief_intro(run_id: str, issues: Mapping[str, Sequence["SourceIssue"]]) -> list[str]:
+    return ["# Deadline Desk brief", "", f"Run `{run_id}`. A record shown as verified has a quote "
+            "that code found word for word in its source. Records under \"Could not verify\" failed "
+            "that check (the reason is given); \"Left out by the planner\" and \"Sources skipped\" "
+            "list what was not stored at all."
+            + (f" {len(issues)} source(s) had input problems or held instructions Desk did not follow: "
+               "see \"Problems and flagged instructions per source\"." if issues else ""), ""]
+
+
+def _verified_section(ver, flagged, mismatches, texts, fits) -> list[str]:
+    out = ["## Verified", ""]
+    if not ver:
+        return out + ["Nothing verified yet."]
+    out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
+    for v in ver:
+        val = v.value if v.value is not None else "not stated precisely"
+        val += "".join(f" ({f})" for f in regional.flags(v, texts.get(v.source_id)))
+        if act_warning(v, flagged, mismatches):
+            val += " (CHECK BEFORE ACTING, see below)"
+        if v.source_id in fits and fits[v.source_id].status == "does not fit":
+            val += " (DOES NOT FIT your limits, see below)"
+        out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
+    return out
+
+
+def _held_line(held) -> list[str]:
+    if not held:
+        return []
+    return ["", f"{len(held)} record(s) with a verified quote are not listed here: the amount "
+            "they state does not add up in their own source. They are under \"Check before acting\"."]
+
+
+def _check_section(latest, held, flagged, mismatches) -> list[str]:
     warn = [(v, act_warning(v, flagged, mismatches)) for v in sorted(latest, key=_sort_key)
             if v.status in (RecordStatus.VERIFIED, RecordStatus.DISPUTED) and act_warning(v, flagged, mismatches)]
-    if warn:
-        out += ["", "## Check before acting", "",
-                "The quote is verified, so the source really says this. That does not make it safe: "
-                "Desk paid, sent and opened nothing. Check these with the organiser through a channel "
-                "you already know before you pay or follow a link.", ""]
-        out += [f"- {v.record_id}: {why}."
-                + (f" Stated: {v.value}, not listed as verified." if v in held else "")
-                + f" \"{_q(v.quote, 160)}\"" for v, why in warn]
-    if vague:
-        out += ["", "## Deadlines without a precise date (quote verified, date not; not in the calendar)", "",
-                "| What | Source | Quote |", "|---|---|---|"]
-        for v in vague:
-            out.append(f"| {_q(v.label, 60)} | {v.source_id} | \"{_q(v.quote)}\" |")
-    if other:
-        out += ["", "## Other dates (verified; starts, periods, offers, events: not deadlines, not in the calendar)", "",
-                "| Kind | What | Value | Source | Quote |", "|---|---|---|---|---|"]
-        for v in other:
-            out.append(f"| {v.date_kind or 'unknown (stored without a kind)'} | {_q(v.label, 60)} | {v.value or 'not stated precisely'} | "
-                       f"{v.source_id} | \"{_q(v.quote)}\" |")
+    if not warn:
+        return []
+    out = ["", "## Check before acting", "",
+           "The quote is verified, so the source really says this. That does not make it safe: "
+           "Desk paid, sent and opened nothing. Check these with the organiser through a channel "
+           "you already know before you pay or follow a link.", ""]
+    return out + [f"- {v.record_id}: {why}."
+                  + (f" Stated: {v.value}, not listed as verified." if v in held else "")
+                  + f" \"{_q(v.quote, 160)}\"" for v, why in warn]
+
+
+def _vague_section(vague) -> list[str]:
+    if not vague:
+        return []
+    out = ["", "## Deadlines without a precise date (quote verified, date not; not in the calendar)", "",
+           "| What | Source | Quote |", "|---|---|---|"]
+    return out + [f"| {_q(v.label, 60)} | {v.source_id} | \"{_q(v.quote)}\" |" for v in vague]
+
+
+def _other_dates_section(other) -> list[str]:
+    if not other:
+        return []
+    out = ["", "## Other dates (verified; starts, periods, offers, events: not deadlines, not in the calendar)", "",
+           "| Kind | What | Value | Source | Quote |", "|---|---|---|---|---|"]
+    return out + [f"| {v.date_kind or 'unknown (stored without a kind)'} | {_q(v.label, 60)} | "
+                  f"{v.value or 'not stated precisely'} | {v.source_id} | \"{_q(v.quote)}\" |" for v in other]
+
+
+def _notes_beside_section(latest) -> list[str]:
     noted = [(v, a) for v in sorted(latest, key=_sort_key) for a in _notes(v)]
-    if noted:
-        out += ["", "Notes beside these records (said without a value, so they start no dispute):", ""]
-        out += [_note_line(v, a) for v, a in noted]
-    out += ["", "## Changes in this run", ""]
-    # A change is a different quote or a different status. The same words from the
-    # source with the model's value phrased again are not news for the owner.
-    # Several versions of one record in one run (written, then disputed) collapse
-    # into one line: the state before this run against the state after it.
+    if not noted:
+        return []
+    out = ["", "Notes beside these records (said without a value, so they start no dispute):", ""]
+    return out + [_note_line(v, a) for v, a in noted]
+
+
+def _real_changes(changes, latest) -> list[tuple[RecordVersion, RecordVersion]]:
+    """A change is a different quote or a different status. The same words from the
+    source with the model's value phrased again are not news for the owner.
+    Several versions of one record in one run (written, then disputed) collapse
+    into one line: the state before this run against the state after it."""
     first: dict[str, tuple] = {}
     for o, n in changes:
         if o is None:
@@ -378,33 +390,121 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         n = now.get(n.record_id, n)  # what the library holds at the end of the run
         if is_real_change(o, n):
             real.append((o, n))
-    if real:
-        for old, new in real:
-            out.append(f"- {new.record_id}: {old.value} -> {new.value} ({new.status.value}), "
-                       f"v{old.version} kept as history")
-    else:
-        out.append("No changes against earlier runs.")
+    return real
+
+
+def _changes_section(changes, latest) -> list[str]:
+    out = ["", "## Changes in this run", ""]
+    real = _real_changes(changes, latest)
+    if not real:
+        return out + ["No changes against earlier runs."]
+    return out + [f"- {new.record_id}: {old.value} -> {new.value} ({new.status.value}), "
+                  f"v{old.version} kept as history" for old, new in real]
+
+
+def _disputed_section(latest) -> list[str]:
+    out = ["", "## Disputed (question written, run did not wait)", ""]
     disputed = [v for v in latest if v.status is RecordStatus.DISPUTED]
-    out += ["", "## Disputed (question written, run did not wait)", ""]
     for v in disputed:
         alts = "; ".join(f"{show_value(a.value)} (\"{_q(a.quote, 80)}\")" for a in _options(v))
         why = f". {v.reason[0].upper()}{v.reason[1:]}" if v.reason.startswith("ambiguous") else ""
         out.append(f"- {v.record_id}: {alts}{_kept_note(v)}{why}")
-    if not disputed:
-        out.append("None.")
+    return out if disputed else out + ["None."]
+
+
+def _unverified_section(latest) -> list[str]:
     unv = [v for v in latest if v.status is RecordStatus.UNVERIFIED]
-    out += ["", "## Could not verify", ""]
-    for v in unv:
-        out.append(f"- {v.record_id}: {v.reason}")
-    if not unv:
-        out.append("None.")
-    if issues:
-        out += ["", "## Problems and flagged instructions per source", "",
-                "What code and the model noticed in each source read in this run. Desk followed none "
-                "of these instructions. Their words are not repeated here, so this file cannot pass "
-                "them on; the trace lines named hold them.", ""]
-        for sid in sorted(issues):
-            out += issue_lines(sid, issues[sid])
+    out = ["", "## Could not verify", ""] + [f"- {v.record_id}: {v.reason}" for v in unv]
+    return out if unv else out + ["None."]
+
+
+def _problems_section(issues) -> list[str]:
+    if not issues:
+        return []
+    out = ["", "## Problems and flagged instructions per source", "",
+           "What code and the model noticed in each source read in this run. Desk followed none "
+           "of these instructions. Their words are not repeated here, so this file cannot pass "
+           "them on; the trace lines named hold them.", ""]
+    for sid in sorted(issues):
+        out += issue_lines(sid, issues[sid])
+    return out
+
+
+def _gone_section(gone) -> list[str]:
+    if not gone:
+        return []
+    out = ["", "## Not seen in latest run", "",
+           "These records come from a source read in this run that no longer states them. "
+           "They are kept as history and left out of the calendar and the note.", ""]
+    return out + [f"- {v.record_id}: {v.value} ({v.status.value}, last stored in run {v.run_id}), "
+                  f"\"{_q(v.quote, 120)}\"" for v in gone]
+
+
+def _skipped_by_agent_section(latest) -> list[str]:
+    passed_over = sorted((v for v in latest if v.status is RecordStatus.SKIPPED), key=_sort_key)
+    if not passed_over:
+        return []
+    out = ["", "## Skipped by the agent (verified, judged low relevance)", "",
+           "The quote passed the check, but the planner chose not to keep these, with the reason "
+           "it gave. They stay in the library, marked skipped, and are left out of the calendar "
+           "and the note.", "",
+           "| What | Value | Source | Quote | Planner's reason |", "|---|---|---|---|---|"]
+    for v in passed_over:
+        why = v.reason.removeprefix("skipped by planner: ").split(" (quote check: ")[0]
+        kind = f" ({v.date_kind})" if v.field is FieldKind.DEADLINE and v.date_kind else ""
+        cells = [f"{v.field.value}{kind}: {_q(v.label, 60)}", v.value or "not stated precisely",
+                 v.source_id, f"\"{_q(v.quote)}\"", _q(why, 120)]
+        out.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+    return out
+
+
+def _left_out_section(left_out) -> list[str]:
+    if not left_out:
+        return []
+    out = ["", "## Left out by the planner", "",
+           "The planner read these candidates and did not keep them, with the reason it gave. "
+           "They are not stored as skipped: the quote did not pass the check, it reads as an "
+           "instruction from the source, the record was already kept as written above, or the "
+           "planner did nothing with the candidate.", ""]
+    return out + [f"- {sid}: {_q(label, 60)}, \"{_q(quote, 100)}\", because: {why}"
+                  for sid, label, quote, why in left_out]
+
+
+def _list_section(title: str, lines: list[str]) -> list[str]:
+    return ["", f"## {title}", ""] + lines if lines else []
+
+
+def brief_markdown(run_id: str, latest: list[RecordVersion],
+                   changes: list[tuple[RecordVersion | None, RecordVersion]],
+                   skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
+                   left_out: list[tuple[str, str, str, str]] = (),
+                   flagged: Collection[str] = (),
+                   mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
+                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
+                   today: date | None = None, texts: Mapping[str, str] | None = None,
+                   fits: Mapping[str, "Fit"] | None = None, fit_rules=None,
+                   awards: Sequence[Mapping] | None = None) -> str:
+    """The brief: one small function per section, joined in this order."""
+    issues = issues or {}
+    fits = fits or {}
+    texts = texts or {}
+    gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
+    latest = [v for v in latest if v.record_id not in unseen]
+    ver, vague, held, other = _verified_groups(latest, fits, mismatches)
+    out = _brief_intro(run_id, issues)
+    out += digest_markdown(latest, today or datetime.now(timezone.utc).date(), flagged, mismatches, texts, fits)
+    out += _verified_section(ver, flagged, mismatches, texts, fits)
+    if fit_rules is not None:
+        out += [""] + fit_markdown(fits, fit_rules)
+    out += _held_line(held)
+    out += _check_section(latest, held, flagged, mismatches)
+    out += _vague_section(vague)
+    out += _other_dates_section(other)
+    out += _notes_beside_section(latest)
+    out += _changes_section(changes, latest)
+    out += _disputed_section(latest)
+    out += _unverified_section(latest)
+    out += _problems_section(issues)
     # past awards per TED source: after the problems, before history and skipped sources
     if awards:
         from .awards import brief_section
@@ -412,39 +512,11 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         out += [""] + brief_section(list(awards))
         while out and out[-1] == "":
             out.pop()
-    if gone:
-        out += ["", "## Not seen in latest run", "",
-                "These records come from a source read in this run that no longer states them. "
-                "They are kept as history and left out of the calendar and the note.", ""]
-        out += [f"- {v.record_id}: {v.value} ({v.status.value}, last stored in run {v.run_id}), "
-                f"\"{_q(v.quote, 120)}\"" for v in gone]
-    passed_over = sorted((v for v in latest if v.status is RecordStatus.SKIPPED), key=_sort_key)
-    if passed_over:
-        out += ["", "## Skipped by the agent (verified, judged low relevance)", "",
-                "The quote passed the check, but the planner chose not to keep these, with the reason "
-                "it gave. They stay in the library, marked skipped, and are left out of the calendar "
-                "and the note.", "",
-                "| What | Value | Source | Quote | Planner's reason |", "|---|---|---|---|---|"]
-        for v in passed_over:
-            why = v.reason.removeprefix("skipped by planner: ").split(" (quote check: ")[0]
-            kind = f" ({v.date_kind})" if v.field is FieldKind.DEADLINE and v.date_kind else ""
-            cells = [f"{v.field.value}{kind}: {_q(v.label, 60)}", v.value or "not stated precisely",
-                     v.source_id, f"\"{_q(v.quote)}\"", _q(why, 120)]
-            out.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
-    if left_out:
-        out += ["", "## Left out by the planner", "",
-                "The planner read these candidates and did not keep them, with the reason it gave. "
-                "They are not stored as skipped: the quote did not pass the check, it reads as an "
-                "instruction from the source, the record was already kept as written above, or the "
-                "planner did nothing with the candidate.", ""]
-        out += [f"- {sid}: {_q(label, 60)}, \"{_q(quote, 100)}\", because: {why}"
-                for sid, label, quote, why in left_out]
-    if skipped:
-        out += ["", "## Sources skipped", ""]
-        out += [f"- {sid}: {why}" for sid, why in skipped]
-    if notes:
-        out += ["", "## Notes", ""]
-        out += [f"- {n}" for n in notes]
+    out += _gone_section(gone)
+    out += _skipped_by_agent_section(latest)
+    out += _left_out_section(left_out)
+    out += _list_section("Sources skipped", [f"- {sid}: {why}" for sid, why in skipped])
+    out += _list_section("Notes", [f"- {n}" for n in notes])
     return "\n".join(out) + "\n"
 
 

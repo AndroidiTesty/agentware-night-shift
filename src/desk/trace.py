@@ -93,10 +93,6 @@ class _BaseSink:
     def subscribe(self, listener: Listener) -> None:
         self._listeners.append(listener)
 
-    def unsubscribe(self, listener: Listener) -> None:
-        if listener in self._listeners:
-            self._listeners.remove(listener)
-
     @property
     def last_seq(self) -> int:
         return self._seq
@@ -173,11 +169,6 @@ class MemoryTraceSink(_BaseSink):
         self.events.append(event)
 
 
-class NullTraceSink(_BaseSink):
-    def _write(self, line: str, event: TraceEvent) -> None:
-        pass
-
-
 def iter_trace(path: str | Path) -> Iterator[TraceEvent]:
     """Read a trace. A torn last line (run killed mid-write) is skipped."""
     with Path(path).open("r", encoding="utf-8") as fh:
@@ -197,13 +188,6 @@ def iter_trace(path: str | Path) -> Iterator[TraceEvent]:
 
 def read_trace(path: str | Path) -> list[TraceEvent]:
     return list(iter_trace(path))
-
-
-def write_trace(path: str | Path, events: Iterable[TraceEvent]) -> Path:
-    with JsonlTraceSink(path) as sink:
-        for ev in events:
-            sink.emit(ev)
-    return Path(path)
 
 
 def event_source_id(event: TraceEvent) -> str | None:
