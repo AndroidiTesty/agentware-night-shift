@@ -150,6 +150,44 @@ def test_us_zone_reaches_the_calendar_in_utc():
     assert "PT is UTC-8 on that day" in ics
 
 
+def test_anywhere_on_earth_is_utc_minus_12_not_a_time_without_zone():
+    for q in ("Paper deadline: 15 March 2027, 23:59 AoE",
+              "Submissions close 15 March 2027 at 23:59 (Anywhere on Earth).",
+              "Abstracts due 15 March 2027, 23:59 anywhere-on-earth",
+              "Deadline 15 March 2027 23:59 UTC-12",
+              "Deadline 15 March 2027 23:59 UTC−12"):
+        v = rec("2027-03-15T23:59:00", q)
+        utc, how = regional.to_utc(v)
+        assert utc is not None and utc.strftime("%Y-%m-%d %H:%M") == "2027-03-16 11:59", q
+        assert "UTC-12" in how, q
+        assert regional.flags(v) == [f"{how}: 2027-03-16 11:59 UTC"], q
+    v = rec("2027-03-15T23:59:00", "Paper deadline: 15 March 2027, 23:59 AoE")
+    ics = ics_calendar([v])
+    assert "DTSTART:20270316T115900Z" in ics and "time zone not stated" not in ics
+    unfolded = ics.replace("
+ ", "").replace("\,", ",")
+    assert "Paper deadline: 15 March 2027, 23:59 AoE" in unfolded  # the source quote rides along
+    # stated once for the whole page counts too
+    v = rec("2027-03-15T23:59:00", "Full papers: 15 March 2027, 23:59.")
+    assert regional.to_utc(v, "All deadlines are 23:59 Anywhere on Earth (AoE).")[0].hour == 11
+
+
+def test_aoe_value_with_the_wrong_offset_is_not_verified():
+    q = "Paper deadline: 15 March 2027, 23:59 AoE"
+    p = page(f"<p>{q}</p>")
+    assert regional.review(cand("2027-03-15T23:59:00-12:00", q), p) == regional.Review()
+    assert "AoE is UTC-12" in regional.review(cand("2027-03-15T23:59:00+00:00", q), p).problem
+
+
+def test_other_zone_words_still_work_next_to_aoe_support():
+    for q, hour in (("15 March 2027, 17:00 CET", 16), ("15 March 2027, 17:00 UTC", 17),
+                    ("15 March 2027, 17:00 GMT", 17), ("15 March 2027, 17:00 UTC+2", 15),
+                    ("15 March 2027, 17:00 Central European Time", 16),
+                    ("15 March 2027, 17:00 JST", 8), ("15 March 2027, 17:00 Pacific Time", 0)):
+        assert regional.to_utc(rec("2027-03-15T17:00:00", q))[0].hour == hour, q
+    assert regional.zones_in("Lunch is not a zone. Aoeasd is not a zone either.") == []
+
+
 def test_midnight_is_flagged_as_start_or_end_of_the_day():
     v = rec("2027-03-14", "Submissions close at midnight on 14 March 2027.")
     f = regional.flags(v)

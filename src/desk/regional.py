@@ -15,8 +15,9 @@ are easy to get silently wrong, and this module stops each of them:
 - **Time zones.** A deadline time with no zone in its quote or its source is marked
   "time zone not stated" and goes into the calendar as floating local time, never
   as UTC. A zone name is converted with its daylight-saving rule (US zones PT, ET,
-  CT, MT and their PST/PDT forms, European zones, city names); a value whose UTC
-  offset the named zone cannot have on that day is not verified.
+  CT, MT and their PST/PDT forms, European zones, city names, AoE / "Anywhere on Earth"
+  as UTC-12); a value whose UTC offset the named zone cannot have on that day is not
+  verified.
 - **Midnight.** "Midnight on 14 March" can be the start or the end of the day; it is
   flagged, and the owner is told to plan for the earlier one.
 
@@ -270,6 +271,9 @@ _ZONES: dict[str, tuple[float, float | None, str]] = {
     "CET": (1, None, ""), "CEST": (2, None, ""), "EET": (2, None, ""), "EEST": (3, None, ""),
     "JST": (9, None, ""), "KST": (9, None, ""), "SGT": (8, None, ""), "HKT": (8, None, ""),
     "AEST": (10, None, ""), "AEDT": (11, None, ""), "NZST": (12, None, ""), "NZDT": (13, None, ""),
+    # "Anywhere on Earth": the last place on Earth where the day has not ended (UTC-12),
+    # the usual zone of calls for papers and many grant calls
+    "AoE": (-12, None, ""), "AOE": (-12, None, ""),
 }
 _LONG = {
     "pacific time": "PT", "pacific standard time": "PST", "pacific daylight time": "PDT",
@@ -278,6 +282,7 @@ _LONG = {
     "eastern time": "ET", "eastern standard time": "EST", "eastern daylight time": "EDT",
     "central european time": "CET", "central european summer time": "CEST",
     "coordinated universal time": "UTC", "greenwich mean time": "GMT",
+    "anywhere on earth": "AoE", "anywhere-on-earth": "AoE",
 }
 _ZONE_RE = re.compile(r"(?<![\w+-])(" + "|".join(sorted((z for z in _ZONES if z != "Z"), key=len, reverse=True))
                       + r")(?![\w])")
