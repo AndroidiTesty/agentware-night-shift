@@ -89,7 +89,7 @@ desk run --sources sources.json --out desk_out
 - **Note to the owner**: one file in `outbox/` with what is due in 14 days. Nothing is sent; a scheduled run writes one only when the news changed.
 - **Due soon**: the brief and the note open with the next 7 and next 30 days, built from verified deadlines only.
 - **Fit with your limits**: fee cap, amount range, places, must/must-not words; code marks each source as fitting or DOES NOT FIT, quoting the reason.
-- **Nothing dropped in silence**: code checks every listed source was read (or says why not), reads a duplicate entry once, holds records of a source now 404/410 out of the verified list and calendar, honours a declared charset, reads AoE as UTC-12, flags JavaScript-only pages, and reads PDFs only with the optional `.[pdf]` extra (docx always), never sending binary bytes to the model.
+- **Nothing dropped in silence**: code checks every listed source was read (or says why not), extracts any source the planner read but skipped ("code extracted N sources the planner skipped"), reads a duplicate entry once, holds records of a source now 404/410 out of the verified list and calendar, honours a declared charset, reads AoE as UTC-12, flags JavaScript-only pages, and reads PDFs only with the optional `.[pdf]` extra (docx always), never sending binary bytes to the model.
 - **Past awards** (TED notices): code asks the public TED Search API for awards with the same CPV code and buyer country in 24 months and reports counts with denominators: tenders received, single tenders, SME and foreign winners. No score.
 
 ## For a small firm anywhere
