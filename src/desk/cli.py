@@ -1,4 +1,4 @@
-"""Command line: ``desk run``, ``desk add``, ``desk trap``, ``desk replay``, ``desk stop``.
+"""Command line: ``desk run``, ``desk add``, ``desk trap``, ``desk replay``, ``desk verify-trace``, ``desk stop``.
 
 ``desk run --mock`` needs no key and no internet: local fixture server,
 recorded model answers, and the real policy, library, kill switch, limits,
@@ -446,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--check", default="weekly", choices=["daily", "weekly", "monthly"])
     a.set_defaults(func=_add)
     sub.add_parser("replay", help="replay a trace offline (desk replay -h)", add_help=False)
+    sub.add_parser("verify-trace", help="check a trace's hash chain (edited, deleted or moved lines)",
+                   add_help=False)
     s = sub.add_parser("stop", help="kill switch: ask a running agent to stop")
     s.add_argument("--out", default=DEFAULT_OUT)
     s.set_defaults(func=_stop)
@@ -483,6 +485,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "replay":
         from .replay import main as replay_main
         return replay_main(argv[1:])
+    if argv and argv[0] == "verify-trace":
+        from .trace import main as verify_main
+        return verify_main(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "command", None):
