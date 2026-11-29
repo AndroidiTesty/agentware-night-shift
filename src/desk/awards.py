@@ -94,6 +94,17 @@ def strip_links(response: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _count(v: Any) -> int | None:
+    """A whole, non-negative count as TED states it: 3, "3", 1.0 or "1.0"; anything else None."""
+    if isinstance(v, bool):
+        return None
+    try:
+        f = float(str(v).strip())
+    except ValueError:
+        return None
+    return int(f) if f.is_integer() and f >= 0 else None
+
+
 def award_stats(notices: list[dict[str, Any]], buyer_country: str,
                 exclude: str | None = None) -> dict[str, Any]:
     """Counts from what the notices state. Each count names the notices it is made of.
@@ -116,8 +127,8 @@ def award_stats(notices: list[dict[str, Any]], buyer_country: str,
         vals = n.get("received-submissions-type-val") or []
         if len(codes) == len(vals):
             t = [v for c, v in zip(codes, vals) if c == "tenders"]
-            if len(t) == 1 and str(t[0]).isdigit():
-                tenders[pub] = int(t[0])
+            if len(t) == 1 and _count(t[0]) is not None:
+                tenders[pub] = _count(t[0])
             elif len(t) > 1:
                 several_lots.append(pub)
         s = {str(x).lower() for x in n.get("winner-size") or []}

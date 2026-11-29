@@ -1,4 +1,6 @@
-"""The run loop. Code decides the plan; the model only extracts candidates.
+"""The run loop. ``Runner`` is the fixed-order mode (``--fixed``): code walks the list and
+the model only extracts candidates. The default is ``PlannerRunner`` (planner.py), where the
+model plans; in both, code decides what is verified and what is stored.
 
 For each source on the human-written list: check kill switch and limits,
 ask policy, load (fetch or read file) through one reader path, extract

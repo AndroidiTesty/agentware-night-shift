@@ -31,6 +31,8 @@ desk: questions desk_out\questions\20261129T121205Z-ec9b.md
 desk: notify1 desk_out\outbox\20261129T121205Z-ec9b-1.eml
 ```
 
+The three counts: 33 sources are listed; the planner checks the 32 the agent reads (t33, the TED notice, is read by code for past awards); 28 of those load, and 4 fail on purpose (a redirect off the list, a timeout, a 404, a file too large; see "Sources skipped" in the brief), so the summary says `sources 28`.
+
 Run it again into the same folder for day 2: one page moves a deadline from 3 to 10 March, and "Changes in this run" shows that one new version, with version 1 kept as history.
 
 **Recorded and real.** The model's answers are recorded from live `claude-sonnet-5-5` runs (`tests/fixtures/llm/recorded.json`, `recordings/mock_planner.json`), and the monitor says so. Two are hand-written on purpose and marked (T05, T20), so the demo shows the quote check catching an invented quote. Everything else is the code a live run uses.
@@ -64,7 +66,7 @@ Desk does not assume your country. `12/04/2027` is read from the source's own ev
 
 1. Every action goes through a default-deny policy in code; delete, send, pay, deploy and overwrite are always refused.
 2. The agent has no tool that sends, pays or deletes; the note to the owner is a file.
-3. It reads only the hosts and folders you list, GET only, `robots.txt` respected; `.env` and credential files are refused.
+3. It reads only the hosts and folders you list, GET only, `robots.txt` respected; `.env` and credential files are refused. One marked exception: when a TED notice is on your list, code sends read-only search POSTs (the notice lookup and the past-awards search) to one exact URL, the TED Search API (`/ted-api/v3/notices/search`); any other POST is blocked (policy rule `read-only-search`, [SAFETY](SAFETY.md)).
 4. Text inside a source is data: a URL, address or path copied from it into a tool call is blocked.
 5. The model cannot mark anything verified; only the quote check in `src/desk/verify.py` can.
 
@@ -81,7 +83,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
-Every committed run replays with no key and no network and ends with one verdict line: `desk replay <trace>`.
+Every committed run replays with no key and no network and ends with one verdict line: `desk replay <trace>`. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
 
 ## Cost
 

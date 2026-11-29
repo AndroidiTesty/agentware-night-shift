@@ -61,16 +61,26 @@ def test_counts_on_the_recorded_live_response():
     resp = recorded("awards_73210000_IRL.json")
     st = awards.award_stats(resp["notices"], "IRL", exclude=PUB)
     assert resp["totalNoticeCount"] == st["notices"] == 130
-    assert (st["tenders"]["stated"], st["tenders"]["median"], len(st["tenders"]["several_lots"])) == (89, 3, 6)
-    assert (st["single_tender"]["count"], st["single_tender"]["of"]) == (18, 89)
+    assert (st["tenders"]["stated"], st["tenders"]["median"], len(st["tenders"]["several_lots"])) == (90, 3, 6)
+    assert (st["single_tender"]["count"], st["single_tender"]["of"]) == (19, 90)
     ws = st["winner_size"]
     assert (ws["sme"], ws["large"], ws["stated"]) == (63, 15, 78)
     assert ws["sme"] + ws["large"] == ws["stated"]
     assert (st["foreign_winner"]["count"], st["foreign_winner"]["of"]) == (31, 120)
     # every count names its notices, and each one is in the response
     pubs = {n["publication-number"] for n in resp["notices"]}
-    assert set(st["single_tender"]["notices"]) <= pubs and len(st["single_tender"]["notices"]) == 18
+    assert set(st["single_tender"]["notices"]) <= pubs and len(st["single_tender"]["notices"]) == 19
+    assert st["tenders"]["values"]["493763-2025"] == 1  # stated as "1.0" in the response
     assert set(st["foreign_winner"]["notices"]) <= pubs
+
+
+def test_a_count_written_as_a_decimal_string_is_counted_and_a_non_whole_one_is_not():
+    notices = [{"publication-number": f"{i}-2026", "received-submissions-type-code": ["tenders"],
+                "received-submissions-type-val": [v]}
+               for i, v in enumerate(["1.0", "3", 4, "2.5", "n/a", "-1", True], start=1)]
+    st = awards.award_stats(notices, "IRL")
+    assert st["tenders"]["values"] == {"1-2026": 1, "2-2026": 3, "3-2026": 4}
+    assert st["single_tender"]["notices"] == ["1-2026"]
 
 
 def test_missing_fields_shrink_the_denominator_and_are_never_filled_in():
@@ -172,7 +182,7 @@ def test_mock_run_shows_the_block_without_network_and_stores_the_raw_response(tm
     block = brief.split("## Past awards for similar contracts")[1].split("\n## ")[0]
     assert "CPV 73210000 (or a narrower code) and buyer country IRL, published 2024-11-29 to 2026-11-29" in block
     assert "recorded TED response of 2026-11-29" in block
-    assert "median 3, in the 89 of 130 notices" in block and "18 of the 89" in block
+    assert "median 3, in the 90 of 130 notices" in block and "19 of the 90" in block
     assert "31 of the 120 notices" in block and "https://ted.europa.eu/en/notice/-/detail/" in block
     stored = json.loads(open(res.outputs["awards t33-ted"], encoding="utf-8").read())
     assert stored["search"]["response"] == recorded("awards_73210000_IRL.json")  # as received, links too
