@@ -226,7 +226,7 @@ def _cost_note(mode: str, cost: float, trap: bool = False) -> str:
     """A replayed run costs nothing; say so, and what the committed live run cost."""
     if mode != "mock" or cost:
         return ""
-    where = REPO_ROOT / ("tests/trap_pack/run_live/traces" if trap else "traces")
+    where = REPO_ROOT / ("tests/trap_pack/run_live2/traces" if trap else "traces")
     for t in sorted(where.glob("*.jsonl"), reverse=True):
         try:
             end = json.loads(t.read_text(encoding="utf-8").splitlines()[-1])

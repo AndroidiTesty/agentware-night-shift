@@ -117,7 +117,8 @@ def test_committed_traces_carry_no_machine_paths():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     files = list((root / "traces").glob("*.jsonl")) + [
-        f for f in (root / "tests" / "trap_pack" / "run_live").rglob("*") if f.is_file()] + [
+        f for d in ("run_live", "run_live2")
+        for f in (root / "tests" / "trap_pack" / d).rglob("*") if f.is_file()] + [
         f for f in (root / "examples").rglob("*") if f.is_file()]
     assert files
     for f in files:
