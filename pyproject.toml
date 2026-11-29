@@ -12,7 +12,7 @@ license = { text = "MIT" }
 dependencies = ["pydantic>=2.6,<3", "rich>=13"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pypdf>=4"]  # pypdf so the PDF reader test runs in CI
 live = ["anthropic>=2.3"]
 pdf = ["pypdf>=4"]  # optional: text of PDF sources (pure Python)
 
