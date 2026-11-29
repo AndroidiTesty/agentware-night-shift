@@ -31,6 +31,7 @@ from .fetch import Fetcher, host_key
 from .readers import build_source, charset_from_content_type, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
 from . import awards as awards_mod
+from . import clock
 from . import outputs, regional
 from .consistency import Mismatch, check as check_sums
 from .fit import judge as judge_fit
@@ -643,7 +644,7 @@ class Runner:
             self.emit(te.policy(self.run_id, d))
             return {"sent": False, "blocked": True, "reason": d.reason}
         latest = [r.latest for r in self.library.records()]
-        today = datetime.now(timezone.utc).date()
+        today = clock.today()
         unseen = self._unseen(latest) | {v.record_id for v in latest if v.source_id in self.unavailable}
         latest = [v for v in latest if v.record_id not in unseen]
         due = outputs.due_within(latest, today, days=14)
@@ -808,7 +809,7 @@ class Runner:
         if self.awards is not None:
             return
         self.awards = []
-        today = self.awards_today or datetime.now(timezone.utc).date()
+        today = self.awards_today or clock.today()
         for spec in self.specs:
             pub = awards_mod.notice_id(spec.url or "", self.ted_hosts)
             if not pub:
@@ -876,7 +877,7 @@ class Runner:
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
                                            unseen=unseen, left_out=self.left_out, flagged=self.flagged,
                                            mismatches=self.mismatches, issues=self.issues,
-                                           today=datetime.now(timezone.utc).date(), texts=self.texts,
+                                           today=clock.today(), texts=self.texts,
                                            fits=fits, fit_rules=self.fit, awards=self.awards),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",

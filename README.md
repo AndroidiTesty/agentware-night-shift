@@ -29,10 +29,22 @@ You need Python 3.11+ and git. No API key, no account, no network beyond your ow
 git clone https://github.com/AndroidiTesty/agentware-night-shift
 cd agentware-night-shift
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Linux, macOS
 pip install -e ".[dev]"            # editable: --mock reads tests/fixtures/ from this clone
 desk run --mock
 ```
+
+Windows (PowerShell or cmd, no activation needed):
+
+```powershell
+git clone https://github.com/AndroidiTesty/agentware-night-shift
+cd agentware-night-shift
+py -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m desk run --mock
+```
+
+On Windows, type `.venv\Scripts\python -m desk` where this README says `desk`: stock PowerShell blocks `Activate.ps1`, and plain `desk` then opens Windows' own `desk.cpl` (Display Settings).
 
 It starts a local web server with invented contests and calls (`tests/fixtures/`) and runs the real agent over 33 sources, among them one real TED tender notice. In a terminal it draws a live monitor; with `--no-monitor` it prints plain lines. It ends like this (your run id differs):
 
@@ -109,7 +121,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 | one live run over a few dozen sources (Sonnet 5.5) | under a quarter of a dollar; exact figures: [examples](examples/README.md), [Trap Pack](tests/trap_pack/RESULTS.md) |
 | cap per run | `--max-usd`, default 0.50; also `--max-steps`, default 200 |
 
-The only key is `ANTHROPIC_API_KEY`; the code needs only the Messages API (we ran everything on one pay-as-you-go key with a spending cap). Models: `claude-sonnet-5-5` by default, override with `DESK_MODEL` and `DESK_PLANNER_MODEL`.
+The only key is an Anthropic API key in `ANTHROPIC_API_KEY`; the code needs only the Messages API (we ran everything on one pay-as-you-go key with a spending cap). Any standard usage tier is enough: the lowest, Start, allows Sonnet 5.5 4,000 requests and 2,000,000 input tokens per minute, and a run over a few dozen sources uses about 210,000 tokens over several minutes, one call at a time, for under a quarter of a dollar. A brand-new organisation can start in the Evaluation tier with lower limits; if a run hits a 429 there, run it again later. Models: `claude-sonnet-5-5` by default, override with `DESK_MODEL` and `DESK_PLANNER_MODEL`.
 
 ## Honest limits
 

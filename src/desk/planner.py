@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Any
 
+from . import clock
 from . import trace_events as te
 from .contracts import (
     Action, Candidate, LLMClient, LLMRequest, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
@@ -155,7 +155,7 @@ class PlannerRunner(Runner):
     # ------------------------------------------------------------ briefing
 
     def _briefing(self) -> str:
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = clock.today().isoformat()
         lines = [f"Run {self.run_id}. Today is {today} (UTC).",
                  f"Owner (the only notify recipient): {getattr(self.policy, 'owner', '')}", "",
                  f"Sources on the owner's list ({len(self.items)}):"]

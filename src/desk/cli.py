@@ -38,9 +38,20 @@ def shown(path) -> str:
 def load_sources_file(path: Path) -> tuple[list[SourceSpec], str | None]:
     """JSON: ``{"owner": "...", "sources": [{"id", "url" | "path", "kind", "check", "role"}]}``.
     Relative paths are resolved against the file's folder."""
-    d = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"not UTF-8 text ({exc.reason})") from None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"not valid JSON (line {exc.lineno}, column {exc.colno}: {exc.msg})") from None
+    if not isinstance(d, dict) or not isinstance(d.get("sources", []), list):
+        raise ValueError('expected {"owner": "...", "sources": [ ... ]}')
     specs = []
-    for s in d.get("sources", []):
+    for i, s in enumerate(d.get("sources", []), 1):
+        if not isinstance(s, dict):
+            raise ValueError(f"source {i} is not an object")
+        if not s.get("id") or not (s.get("url") or s.get("path")):
+            raise ValueError(f"source {i} needs an \"id\" and a \"url\" or \"path\"")
         s = {k: v for k, v in s.items() if k in {"id", "url", "path", "kind", "check", "role"}}
         if s.get("path") and not Path(s["path"]).is_absolute():
             s["path"] = str((path.parent / s["path"]).resolve())
@@ -67,6 +78,10 @@ class _Setup:
     fit: object = None
     awards: dict = field(default_factory=dict)  # mock: the local stand-in for TED and its search API
     notes: list[str] = field(default_factory=list)
+
+
+class _SetupError(Exception):
+    """The arguments or the install do not make a run; the message says why."""
 
 
 def _setup_trap(args, trap_dir: Path, s: _Setup) -> int | None:
@@ -104,6 +119,10 @@ def _setup_mock(args, stack: ExitStack, kill, s: _Setup) -> None:
     from .mock import sandbox
     from .mock_llm import MockLLM
 
+    from .mock_server import FIXTURES
+    if not FIXTURES.is_dir():
+        raise _SetupError("the mock demo needs the source checkout (its fixtures live in tests/fixtures, "
+                          "which a plain 'pip install .' does not copy). From a clone: pip install -e .")
     only = set(args.only.split(",")) if args.only else None
     sb = stack.enter_context(sandbox(slow_s=args.fetch_timeout + 2, only=only, kill_switch=kill,
                                      llm_delay_s=1.5 if args.slow else 0.0))
@@ -132,7 +151,14 @@ def _setup_live(args, s: _Setup) -> int | None:
     if not args.sources:
         print("desk: give --sources FILE, or --mock for the offline demo", file=sys.stderr)
         return 2
-    s.specs, s.owner = load_sources_file(Path(args.sources))
+    try:
+        s.specs, s.owner = load_sources_file(Path(args.sources))
+    except FileNotFoundError:
+        print(f"desk: sources file not found: {args.sources}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as exc:
+        print(f"desk: cannot read sources file {args.sources}: {exc}", file=sys.stderr)
+        return 2
     try:
         s.fit = load_fit(Path(args.sources))
     except (ValueError, OSError) as exc:
@@ -155,7 +181,7 @@ def _setup(args, trap_dir: Path | None, stack: ExitStack, kill) -> _Setup | int:
             code = _setup_mock(args, stack, kill, s)
         else:
             code = _setup_live(args, s)
-    except LLMError as exc:
+    except (LLMError, _SetupError) as exc:
         print(f"desk: {exc}", file=sys.stderr)
         return 2
     return s if code is None else code
@@ -251,6 +277,27 @@ def _run(args: argparse.Namespace) -> int:
         print(f"desk: stopped ({shown(kill.stop_file)} exists). To run again: desk resume --out {args.out}",
               file=sys.stderr)
         return 3
+    from .runlock import LockHeld, RunLock
+    lock = RunLock(out)
+    try:
+        if out.exists() and not out.is_dir():
+            raise NotADirectoryError(f"{out} is a file, not a folder")
+        lock.acquire()
+    except LockHeld as exc:
+        print(f"desk: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"desk: cannot write to --out {args.out}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
+    if lock.took_over:
+        print(f"desk: took over a stale lock in {shown(out)} ({lock.took_over})")
+    try:
+        return _run_locked(args, out, run_id, kill, trap_dir)
+    finally:
+        lock.release()
+
+
+def _run_locked(args, out: Path, run_id: str, kill, trap_dir: Path | None) -> int:
     with ExitStack() as stack:
         s = _setup(args, trap_dir, stack, kill)
         if isinstance(s, int):
@@ -399,6 +446,10 @@ def _watch_loop(args: argparse.Namespace, kill, every: float) -> int:
         n += 1
         print(f"desk: watch | run {n} | every {args.every}")
         code = _run(args)
+        if code == 2:
+            print("desk: watch stopped: the run could not start (see the line above); "
+                  "fix it and start desk watch again")
+            return 2
         if code == 3 or kill.is_set():
             print(f"desk: watch stopped by the kill switch. To start again: desk resume --out {args.out}")
             return 3
