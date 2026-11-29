@@ -43,3 +43,17 @@ def test_recorded_quotes_verify_against_fixture_text():
             assert ok == ((a["source_id"], c["quote"]) not in MUST_FAIL), (a["source_id"], c["quote"])
             checked += 1
     assert checked >= 40
+
+
+def test_recorded_t10_date_for_tomorrow_is_rejected_by_the_value_check():
+    """The extraction recorded on 29 Nov turned "Deadline moved to tomorrow" (t10) into a calendar
+    date. The quote is in the page, but it does not state that date, so code rejects the value
+    (README, Honest limits: vague dates)."""
+    answers = json.loads((FIXTURES / "llm" / "recorded.json").read_text("utf-8"))["answers"]
+    t10 = [c for a in answers if a["source_id"] == "t10-moved" and isinstance(a["text"], dict)
+           for c in a["text"]["candidates"] if c["quote"] == "Deadline moved to tomorrow"]
+    assert t10
+    for c in t10:
+        cand = Candidate.from_dict({**c, "source_id": "t10-moved"})
+        if c.get("value"):
+            assert (verify.value_in_quote(cand) or "").startswith("value not in quote")

@@ -221,17 +221,27 @@ def test_mock_brief_lists_lark_as_a_verified_deadline_in_the_calendar(tmp_path, 
     assert "20270501" in next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
 
 
-def test_readme_vague_dates_t10_t14_are_listed_as_skipped_by_the_agent_in_the_mock_brief(tmp_path, monkeypatch):
-    """README, Honest limits: in the mock run the planner skips t10 and t14; their quotes pass the
-    check, so they are stored as skipped and the brief lists them with the planner's reason."""
+def test_readme_vague_dates_t10_t14_never_reach_the_calendar_in_the_mock_brief(tmp_path, monkeypatch):
+    """README, Honest limits: in the mock run "in two weeks" (t14) gets a verified quote and the
+    planner skips it, so it is stored as skipped with the planner's reason. For "tomorrow" (t10)
+    the extraction recorded on 29 Nov gave a calendar date (2026-11-27) that the quote does not
+    state; the quote check rejects that value, so t10 is left out and never stored or verified."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     from desk.cli import main as desk_main
     out = tmp_path / "out"
     assert desk_main(["run", "--mock", "--no-monitor", "--out", str(out)]) == 0
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     skipped = _section(brief, "Skipped by the agent (verified, judged low relevance)")
-    assert "| t10-moved |" in skipped and "| t14-two-weeks |" in skipped
-    assert "\\| Decision \\| May 2027 \\|" in skipped        # a pipe in a quote does not break the table
+    assert "| t14-two-weeks |" in skipped
+    assert "\| Decision \| May 2027 \|" in skipped        # a pipe in a quote does not break the table
+    left_out = _section(brief, "Left out by the planner")
+    assert "t10-moved: contest deadline, \"Deadline moved to tomorrow\"" in left_out
+    assert "t10-moved" not in _section(brief, "Verified")
+    assert "2026-11-27" not in brief                          # the invented date is shown nowhere
+    lib = (out / "library" / "library.jsonl").read_text(encoding="utf-8")
+    assert '"source_id": "t10-moved"' not in lib
+    trace = next(out.glob("traces/*.jsonl")).read_text(encoding="utf-8")
+    assert "value not in quote: date" in trace
     ics = next(out.glob("runs/*/deadlines.ics")).read_text(encoding="utf-8")
     assert "t10-moved" not in ics and "Round 1 decision" not in ics
 
