@@ -74,4 +74,4 @@ desk replay examples/real_run/traces/20261128T074208Z-c09f.jsonl --no-monitor
 desk replay examples/real_run/traces/20261128T074249Z-5cc4.jsonl --no-monitor
 ```
 
-Each one rebuilds its library versions from the trace (36 and 5) with every network connection blocked in code, and ends `run ended DONE · network attempts refused: 0`. The CLI has no option to re-run a live source list offline from the recorded answers. The recordings are there so that the model's answers can be read.
+Each one rebuilds its library versions from the trace (36 and 5) with every network connection blocked in code, and ends `run ended DONE · network attempts refused: 0`. Add `--rerun` and the current code runs again on the recorded pages and answers, offline: `rerun check: 36 of 36` and `5 of 5 records match`. The recordings are there so that the model's answers can be read.

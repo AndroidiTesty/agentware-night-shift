@@ -19,7 +19,7 @@ Each command runs offline with no key (after the quick start below). Each file i
 | Guardrails | `python scripts/hostile_bench.py` | [tests/hostile/RESULTS.md](tests/hostile/RESULTS.md): a model that obeys every injection, 31 of 31 attempts refused by code, each with a trace line; [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
 | Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
 | Kill switch | `python scripts/kill_latency.py` | [examples/kill_latency/RESULTS.md](examples/kill_latency/RESULTS.md): 20 STOP presses, median 32 ms (model call) and 49 ms (fetch) to run end, 0 calls after STOP; a real API call stopped: [examples/live_stop](examples/live_stop/README.md) |
-| Audit trail | `desk replay <trace>`, `desk verify-trace <trace>` | each trace line carries the hash of the line before; `tests/test_replay.py`, `tests/test_trace_chain.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
+| Audit trail | `desk replay <trace> --rerun`, `desk verify-trace <trace>` | each trace line carries the hash of the line before; `--rerun` runs the current code again on the recorded sources and answers; `tests/test_replay.py`, `tests/test_rerun.py`, `tests/test_trace_chain.py`, [SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay) |
 | Demo | [video](https://youtu.be/kUKzVVBLd0U) | recorded on commit `8797e18`, before the hostile bench, kill latency, hash chain and self-test were added |
 
 ## Quick start: 60 seconds, no key
@@ -119,7 +119,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 
 `desk verify-trace traces/<run>.jsonl` checks the trace's hash chain offline: one verdict line, exit 0 intact, 1 broken. Traces written before the chain (the committed examples and run_live2) report `no hash chain (older trace format)`; `tests/trap_pack/run_live3` has the chain.
 
-`desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
+`desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. With `--rerun` it does: the current code runs once more, offline, on the sources and model answers the trace recorded, and its records are compared with the stored ones (`rerun check: 9 of 9 records match` for `tests/trap_pack/run_live3/`; on traces written by older code it lists where today's code decides differently). It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
 
 ## Cost
 

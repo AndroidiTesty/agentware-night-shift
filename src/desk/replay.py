@@ -331,6 +331,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="pace relative to the original run (0 = as fast as possible)")
     ap.add_argument("--no-monitor", action="store_true",
                     help="print a summary only (also when stdout is not a terminal)")
+    ap.add_argument("--rerun", action="store_true",
+                    help="also run the current code again, offline, on the recorded sources and model "
+                         "answers, and compare its records with the stored ones (desk.rerun)")
     args = ap.parse_args(argv)
 
     path = Path(args.trace)
@@ -358,7 +361,15 @@ def main(argv: list[str] | None = None) -> int:
     c_ok, c_lines = chain_check(path)
     for line in lines + a_lines + c_lines:
         print(line)
-    return 0 if ok and a_ok and c_ok else 1
+    r_ok = True
+    if args.rerun:
+        from .rerun import rerun
+
+        rep = rerun(path, read_trace(path))
+        r_ok = rep.ok
+        for line in rep.lines():
+            print(line)
+    return 0 if ok and a_ok and c_ok and r_ok else 1
 
 
 if __name__ == "__main__":
