@@ -25,7 +25,7 @@ Who does what, which tools exist and how it was built. Safety rules with their t
    every step is a trace line; the monitor and `desk replay` read the same events
 ```
 
-- **Planner and runner:** `PlannerRunner` (`src/desk/planner.py`, the default) extends `Runner` (`src/desk/runner.py`). The model sees the list and the library and calls tools. A run ends `DONE` when the model stops calling tools, `STOPPED` on a cap, the turn limit (80) or the kill switch, `ERROR` on an unexpected error. `desk run --fixed` runs the same steps in a fixed order instead.
+- **Planner and runner:** `PlannerRunner` (`src/desk/planner.py`, the default) extends `Runner` (`src/desk/runner.py`). The model sees the list and the library and calls tools. A run ends `DONE` when the model stops calling tools, `STOPPED` on a cap, the turn limit (80), the kill switch or a failed defence self-test (`src/desk/canary.py`, before any source is read), `ERROR` on an unexpected error. `desk run --fixed` runs the same steps in a fixed order instead.
 - **Who decides what:** the model plans and extracts. Code decides the status of every record, every permission, every cap and the stop; the model cannot mark anything verified, pick a URL, path or recipient, raise a cap or change what was stored.
 - **Interfaces between modules:** [docs/CONTRACTS.md](docs/CONTRACTS.md), types in `src/desk/contracts.py`.
 - **State:** an append-only JSONL library, keyed by source and what a record states, not by the model's wording: an unchanged page adds nothing, a changed value is a new linked version (`library.resolve_ids`, `tests/test_library.py`).
