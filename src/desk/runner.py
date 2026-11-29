@@ -221,6 +221,13 @@ class Runner:
         if why:
             raise StopRun(why)
 
+    def _kill_checkpoint(self) -> None:
+        """Kill switch only, before writing outputs: a stop pressed during the last source
+        ends the run there. Caps are not checked here, so a run that used exactly its
+        step cap still writes what it found."""
+        if self.kill is not None and self.kill.is_set():
+            raise StopRun(stop_reason(self.kill, None) or "kill switch")
+
     def _llm_checkpoint(self) -> None:
         # Before a model call: stop if a cap is reached or this call would cross it.
         self._checkpoint()
@@ -270,8 +277,10 @@ class Runner:
                                          f"{exc.__class__.__name__}: {str(exc)[:120]}",
                                          item.source_id, error=str(exc)[:300]))
                 self.limits.charge(steps=1)  # a step is one finished source
+            self._kill_checkpoint()  # a stop during the last source writes no outputs
             self._cross_source()
             outputs_written = self._write_outputs()
+            self._kill_checkpoint()
             self._notify(getattr(self.policy, "owner", ""), "Deadlines in the next 14 days")
         except StopRun as stop:
             status, reason = RunStatus.STOPPED, stop.reason
