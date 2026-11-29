@@ -13,8 +13,12 @@ SourceSpec list (human config)
   -> LLMClient.complete(LLMRequest purpose="extract")  (A real client, C mock)
   -> list[Candidate]   (schema-checked; one repair attempt, then dropped with error)
   -> verify_quote(Candidate, Source) -> QuoteCheck    (A, deterministic, no LLM)
+  -> regional.review(Candidate, Source): date order, decimal mark, zone offset from the
+     source's own signals -> verified, unverified, or disputed with both readings (code)
   -> RecordVersion draft (version=0) -> Library.append (B) -> stored RecordVersion
   -> brief.md, deadlines.ics, questions/<run>.md (A)  each via Policy.check(WRITE_OUTPUT)
+     (brief and note start with outputs.digest: due in 7 / 30 days; fit.judge marks sources
+      against the owner's "fit" limits; regional.flags marks zone not stated and midnight)
   -> RunResult(done | stopped | error)
 Every step above emits TraceEvent(s) to TraceSink.emit (C).
 ```
@@ -75,3 +79,10 @@ the answer's `text` is JSON `{"text": str, "tool_calls": [{"id", "name", "input"
 
 `SourceSpec.role`: `"primary"` (default) or `"aggregator"`. An aggregator deadline that
 disagrees with a primary source on the same label gets a new `disputed` version (T26).
+
+## Commands
+
+`desk run`, `desk watch`, `desk add <url> [--label] [--sources] [--check]` (appends to the
+source list, `desk.add_source`, never fetches), `desk trap`, `desk replay`, `desk stop`, `desk resume`.
+The sources file may carry `"fit"` (inline or a JSON file name): `desk.fit.load_fit`, passed to
+`Runner(fit=...)`; `desk.mock.Sandbox.fit` holds the fixture list's limits.

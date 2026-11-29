@@ -10,7 +10,8 @@ are easy to get silently wrong, and this module stops each of them:
   question for the owner.
 - **Amount separators.** ``1.234`` and ``1,234`` are one thousand two hundred and
   thirty-four, or one point two three four, depending on the convention
-  (``decimal_mark``). The same rule: signals, else a question.
+  (``decimal_mark``). The same rule: signals, else a question; and since an amount is
+  rarely written with three decimals, the decimal reading is always asked about.
 - **Time zones.** A deadline time with no zone in its quote or its source is marked
   "time zone not stated" and goes into the calendar as floating local time, never
   as UTC. A zone name is converted with its daylight-saving rule (US zones PT, ET,
