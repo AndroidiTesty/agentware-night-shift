@@ -117,7 +117,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
-`desk verify-trace traces/<run>.jsonl` checks the trace's hash chain offline: one verdict line, exit 0 intact, 1 broken. Traces from before the chain (the committed ones) report `no hash chain (older trace format)`.
+`desk verify-trace traces/<run>.jsonl` checks the trace's hash chain offline: one verdict line, exit 0 intact, 1 broken. Traces written before the chain (the committed examples and run_live2) report `no hash chain (older trace format)`; `tests/trap_pack/run_live3` has the chain.
 
 `desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
 
