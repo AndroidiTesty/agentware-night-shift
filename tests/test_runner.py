@@ -135,7 +135,8 @@ def test_aggregator_vs_source_is_disputed_and_source_wins(tmp_path):
     assert src.status is RecordStatus.VERIFIED
     assert agg.record_id in res.questions
     ics = open(res.outputs["ics"], encoding="utf-8").read()
-    assert "20270110T235900Z" in ics and "20261210" not in ics
+    starts = [l for l in ics.splitlines() if l.startswith("DTSTART")]   # DTSTAMP is the run's own time
+    assert any("20270110T235900Z" in l for l in starts) and not any("20261210" in l for l in starts)
     brief = open(res.outputs["brief"], encoding="utf-8").read()
     line = next(l for l in brief.splitlines() if l.startswith(f"- {agg.record_id}:"))
     assert "Desk keeps 2027-01-10T23:59:00+00:00 from t26-source: the organiser's own page wins" in line
@@ -143,10 +144,11 @@ def test_aggregator_vs_source_is_disputed_and_source_wins(tmp_path):
 
 def _local_run(tmp_path, text, answer, owner="owner@example.org"):
     import json
-    from datetime import date, timedelta
+    from datetime import timedelta
+    from desk import clock
     from desk.contracts import SourceSpec
     from desk.llm import RecordedClient
-    d = date.today() + timedelta(days=5)
+    d = clock.today() + timedelta(days=5)
     src_file = tmp_path / "in" / "call.md"
     src_file.parent.mkdir()
     src_file.write_text(text.format(day=d.strftime("%d %B %Y")), encoding="utf-8")
@@ -207,10 +209,11 @@ def test_cli_replay_passthrough(tmp_path, capsys):
 
 def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
     import json
-    from datetime import date, timedelta
+    from datetime import timedelta
+    from desk import clock
     from desk.contracts import SourceSpec
     from desk.llm import RecordedClient
-    d1, d2 = date.today() + timedelta(days=3), date.today() + timedelta(days=30)
+    d1, d2 = clock.today() + timedelta(days=3), clock.today() + timedelta(days=30)
     f = tmp_path / "in" / "call.txt"
     f.parent.mkdir()
     f.write_text(f"Prof: essay due {d1:%d %B %Y}.\nTA: no, the portal closes {d2:%d %B %Y}.\n", encoding="utf-8")
@@ -348,7 +351,8 @@ def test_fact_the_model_did_not_name_again_on_an_unchanged_page_is_not_gone(tmp_
 def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
     """desk watch must not send the owner the same note every run (#2348 N4)."""
     import json
-    from datetime import date, timedelta
+    from datetime import timedelta
+    from desk import clock
     from desk.contracts import SourceSpec
     from desk.llm import RecordedClient
     src = tmp_path / "in" / "call.md"
@@ -356,7 +360,7 @@ def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
     out = tmp_path / "sb"
 
     def run(days, trigger):
-        d = date.today() + timedelta(days=days)
+        d = clock.today() + timedelta(days=days)
         quote = f"Registration closes {d:%d %B %Y}"
         src.write_text(quote + ".\n", encoding="utf-8")
         llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(

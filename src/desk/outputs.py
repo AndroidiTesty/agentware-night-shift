@@ -11,6 +11,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+from . import clock
 from . import regional
 from .consistency import Mismatch, money
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
@@ -492,7 +493,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     latest = [v for v in latest if v.record_id not in unseen]
     ver, vague, held, other = _verified_groups(latest, fits, mismatches)
     out = _brief_intro(run_id, issues)
-    out += digest_markdown(latest, today or datetime.now(timezone.utc).date(), flagged, mismatches, texts, fits)
+    out += digest_markdown(latest, today or clock.today(), flagged, mismatches, texts, fits)
     out += _verified_section(ver, flagged, mismatches, texts, fits)
     if fit_rules is not None:
         out += [""] + fit_markdown(fits, fit_rules)
