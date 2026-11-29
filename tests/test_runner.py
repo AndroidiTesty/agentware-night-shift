@@ -385,7 +385,7 @@ def test_mock_summary_says_why_the_cost_is_zero_and_what_the_live_run_cost(tmp_p
     assert main(["run", "--mock", "--fixed", "--no-monitor", "--out", str(tmp_path),
                  "--only", "t01-contest"]) == 0
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("desk: sources "))
-    assert "$0.0000 (recorded answers, no model called; the live run in traces/" in line
+    assert "$0.0000 (recorded answers, no model called; for comparison, the full live run in traces/" in line
     assert "cost $0.2261)" in line
 
 

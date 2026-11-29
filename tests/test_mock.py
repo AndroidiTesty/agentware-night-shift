@@ -144,8 +144,8 @@ def test_sandbox_sources_are_local_only():
             assert (s.url or "").startswith(sb.base_url) or s.path
             if s.path:
                 assert (FIXTURES in __import__("pathlib").Path(s.path).parents)
-        assert sb.mode_label.startswith("model: recorded responses (from a live ")
-        assert "live extraction cost was $" in sb.mode_label
+        assert sb.mode_label.startswith("model: recorded responses (extraction answers recorded in a live ")
+        assert "whose extraction calls cost $" in sb.mode_label
         assert get(sb.sources[0].url)[0] == 200
 
 

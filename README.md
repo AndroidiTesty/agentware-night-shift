@@ -26,7 +26,7 @@ desk run --mock
 
 ```
 desk: run 20261127T192307Z-6c5e | planner | DONE | planner finished: done: 32 sources checked; ...
-desk: sources 28 | new versions 52 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; the live run in traces/20261127T190453Z-6bc5.jsonl cost $0.2261)
+desk: sources 28 | new versions 52 | questions 7 | steps 74 | tokens 197376 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
 desk: done by code: 52 new versions | brief written | note to the owner written (outbox/20261127T192307Z-6c5e-1.eml) (the planner's words above were recorded in an earlier live run; ...)
 desk: trace desk_out\traces\20261127T192307Z-6c5e.jsonl
 desk: brief desk_out\runs\20261127T192307Z-6c5e\brief.md

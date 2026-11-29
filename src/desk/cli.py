@@ -234,8 +234,8 @@ def _cost_note(mode: str, cost: float, trap: bool = False) -> str:
             continue
         if end.get("type") == "run_end" and end.get("data", {}).get("cost_usd"):
             rel = t.relative_to(REPO_ROOT).as_posix()
-            return (f" (recorded answers, no model called; the live run in {rel} "
-                    f"cost ${float(end['data']['cost_usd']):.4f})")
+            return (f" (recorded answers, no model called; for comparison, the full live run "
+                    f"in {rel}, planner and extraction, cost ${float(end['data']['cost_usd']):.4f})")
     return " (recorded answers, no model called)"
 
 

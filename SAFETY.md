@@ -43,7 +43,7 @@ The second command shows the redirect block of `t18-redirect` in a fresh mock ru
 
 `desk run` opens a terminal monitor (`src/desk/monitor.py`, built on `rich`; no port, nothing else to open) when the output goes to a terminal. `--no-monitor` turns it off. It shows:
 
-- the run id, the trigger and the mode, with the header line saying when the model answers are recorded, and what the live extraction cost;
+- the run id, the trigger and the mode, with the header line saying when the model answers are recorded, and what the extraction calls of that live recording cost;
 - the step against the step cap, and the source being worked on;
 - one row per tool call with its state: in flight, done, blocked or cancelled;
 - each decision (hidden text noticed, instruction not followed, blocked, unverified, disputed) with an excerpt. The label says who acted, in the same words as RESULTS.md: INJECTION BLOCKED only when code refused an action (a tool argument copied from source text, refused by rule `source-is-data`); INJECTION NOTICED for an instruction the model reported and did not follow, which no code blocked; HIDDEN INSTRUCTION for hidden text that reads like an order to the agent (also base64-encoded), which the reader kept out of the text the model sees (`tests/test_monitor.py::test_injection_label_says_blocked_only_when_code_refused_the_action`); other hidden text, such as a menu, an alt text or an HTML comment, is labelled HIDDEN TEXT and treated as data (`desk.trace_events.looks_like_instruction`, `tests/test_monitor.py::test_harmless_hidden_text_is_shown_as_data_and_only_an_instruction_as_injection`);

@@ -80,8 +80,9 @@ def recording_label(root: Path = FIXTURES) -> str:
         return MODE_LABEL
     if not d.get("recorded_on"):
         return MODE_LABEL
-    return (f"{MODE_LABEL} (from a live {d.get('recorded_model', '')} run on {d['recorded_on']}, "
-            f"live extraction cost was ${float(d.get('live_cost_usd', 0)):.4f})")
+    return (f"{MODE_LABEL} (extraction answers recorded in a live {d.get('recorded_model', '')} "
+            f"run on {d['recorded_on']}, whose extraction calls cost "
+            f"${float(d.get('live_cost_usd', 0)):.4f}; this run calls no model)")
 
 
 @contextmanager
