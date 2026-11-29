@@ -222,7 +222,7 @@ def test_mock_brief_lists_lark_as_a_verified_deadline_in_the_calendar(tmp_path, 
 
 
 def test_readme_vague_dates_t10_t14_never_reach_the_calendar_in_the_mock_brief(tmp_path, monkeypatch):
-    """README, Honest limits: in the mock run "in two weeks" (t14) gets a verified quote and the
+    """Vague dates (README, Honest limits; AGENT.md, Outputs): in the mock run "in two weeks" (t14) gets a verified quote and the
     planner skips it, so it is stored as skipped with the planner's reason. For "tomorrow" (t10)
     the extraction recorded on 29 Nov gave a calendar date (2026-11-27) that the quote does not
     state; the quote check rejects that value, so t10 is left out and never stored or verified."""
