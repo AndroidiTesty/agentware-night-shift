@@ -136,6 +136,9 @@ def test_aggregator_vs_source_is_disputed_and_source_wins(tmp_path):
     assert agg.record_id in res.questions
     ics = open(res.outputs["ics"], encoding="utf-8").read()
     assert "20270110T235900Z" in ics and "20261210" not in ics
+    brief = open(res.outputs["brief"], encoding="utf-8").read()
+    line = next(l for l in brief.splitlines() if l.startswith(f"- {agg.record_id}:"))
+    assert "Desk keeps 2027-01-10T23:59:00+00:00 from t26-source: the organiser's own page wins" in line
 
 
 def _local_run(tmp_path, text, answer, owner="owner@example.org"):

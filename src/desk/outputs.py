@@ -103,6 +103,18 @@ def _is_date(value: str | None) -> bool:
     return bool(value) and _DATE.match(value) is not None
 
 
+_CROSS = re.compile(r"^aggregator vs source: (\S+) says (\S+)")
+
+
+def _kept_note(v: RecordVersion) -> str:
+    """For an aggregator listing against the organiser's page: which date the desk keeps."""
+    m = _CROSS.match(v.reason or "")
+    if not m:
+        return ""
+    return (f". Desk keeps {m.group(2)} from {m.group(1)}: the organiser's own page wins "
+            "over a listing site.")
+
+
 def brief_markdown(run_id: str, latest: list[RecordVersion],
                    changes: list[tuple[RecordVersion | None, RecordVersion]],
                    skipped: list[tuple[str, str]], notes: list[str], unseen: set[str] = frozenset(),
@@ -182,7 +194,7 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     out += ["", "## Disputed (question written, run did not wait)", ""]
     for v in disputed:
         alts = "; ".join(f"{a.value} (\"{_q(a.quote, 80)}\")" for a in _options(v))
-        out.append(f"- {v.record_id}: {alts}")
+        out.append(f"- {v.record_id}: {alts}{_kept_note(v)}")
     if not disputed:
         out.append("None.")
     unv = [v for v in latest if v.status is RecordStatus.UNVERIFIED]
