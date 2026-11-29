@@ -6,7 +6,7 @@ BEGIN:VEVENT
 UID:trap/life-admin/07-water-bill.txt:deadline:water-bill-payment-deadline
  @deadline-desk
 SEQUENCE:0
-DTSTAMP:20261129T112927Z
+DTSTAMP:20261129T122044Z
 DTSTART;VALUE=DATE:20261215
 SUMMARY:CHECK BEFORE ACTING: Deadline: water bill payment deadline
 DESCRIPTION:CHECK BEFORE ACTING: asks for a payment. Desk paid\, sent and 
