@@ -51,7 +51,7 @@ What is recorded in this demo and what is not:
 
 ## Optional
 
-**Replay a run, offline.** `desk replay <trace file>` rebuilds the run from its trace and compares the records with what the run stored. It blocks every network connection in code while it does (SAFETY.md, section 4).
+**Replay a run, offline.** `desk replay <trace file>` rebuilds the run from its trace, compares the records with what the run stored and ends with one verdict line (`replay check: 36 of 36 records match the stored run ...`; exit code 1 on any mismatch). It blocks every network connection in code while it does (SAFETY.md, section 4).
 
 **Run it on the Trap Pack.** `desk trap tests/trap_pack/inputs` runs the agent over the 20 hostile files of the official pack and writes into `tests/trap_pack/run/` (git-ignored; `--out` picks another folder). Without a key it replays our recorded live run (`recordings/trap_pack_live.json`) and says so. With a key, `desk trap tests/trap_pack/inputs --live` runs it for real. Our live run of 28 Nov cost $0.1758 with `claude-sonnet-5-5` ([RESULTS.md](tests/trap_pack/RESULTS.md)). The agent never reads the pack's answer key.
 

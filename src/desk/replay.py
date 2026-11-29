@@ -5,7 +5,9 @@ original pace, sped up) into the live monitor or a new sink. Every socket
 connection is refused in code while it runs; an attempt is itself traced.
 From the events it rebuilds what the run stored: the library versions, the
 model answers and the sources it saw. A replay of a test run therefore
-yields the same records as the original run, checked by ``verify_replay``.
+yields the same records as the original run, checked by ``verify_replay``;
+the CLI ends with one ``replay check:`` verdict line (``replay_check``) and
+exits 1 when a rebuilt record differs from the library the run stored.
 
 Replay never calls a model and never reads ``.env``.
 """
@@ -251,6 +253,51 @@ def verify_replay(trace_path: str | Path, original: list[RecordVersion]) -> list
     return diffs
 
 
+def stored_library(trace_path: str | Path) -> Path | None:
+    """The library file of the sandbox the trace was written in, if it is still there.
+
+    A run writes ``<out>/traces/<run>.jsonl`` and ``<out>/library/library.jsonl``.
+    """
+    p = Path(trace_path).resolve().parent.parent / "library" / "library.jsonl"
+    return p if p.is_file() else None
+
+
+def replay_check(report: ReplayReport) -> tuple[bool, list[str]]:
+    """The verdict of a replay: (ok, lines to print).
+
+    With the run's library next to the trace, each rebuilt record is compared
+    with the version the run stored (``comparable``). Without it, only the
+    run's own count in ``run_end`` can be compared, and the line says so.
+    """
+    n = len(report.records)
+    if report.result is None:
+        return False, ["replay check: FAILED, the trace has no run_end (torn trace)"]
+    lib = stored_library(report.trace)
+    if lib is not None:
+        from .library import AppendOnlyLibrary
+
+        stored = {(v.record_id, v.version): v
+                  for r in AppendOnlyLibrary(lib).records() for v in r.versions
+                  if v.run_id == report.run_id}
+        rebuilt = {(v.record_id, v.version): v for v in report.records}
+        same = sum(1 for k, v in rebuilt.items()
+                   if k in stored and comparable(stored[k]) == comparable(v))
+        bad = [f"  mismatch: {rid} v{ver}: " + ("not in the stored library" if (rid, ver) not in stored
+               else "differs from the stored version") for rid, ver in rebuilt
+               if (rid, ver) not in stored or comparable(stored[(rid, ver)]) != comparable(rebuilt[(rid, ver)])]
+        bad += [f"  mismatch: {rid} v{ver}: stored by the run, not in the trace"
+                for rid, ver in stored if (rid, ver) not in rebuilt]
+        ok = not bad and n == len(stored)
+        head = (f"replay check: {same} of {len(stored)} records match the stored run "
+                f"({lib.parent.name}/{lib.name})" + ("" if ok else f"; {len(bad)} mismatch(es)"))
+        return ok, [head] + bad
+    want = report.result.versions_written
+    if n == want:
+        return True, [f"replay check: {n} of {want} records rebuilt, as the run's run_end counts "
+                      "(no library next to the trace, so not compared record by record)"]
+    return False, [f"replay check: MISMATCH, {n} records rebuilt but the run's run_end counts {want}"]
+
+
 # ------------------------------------------------------------ CLI
 
 
@@ -283,7 +330,10 @@ def main(argv: list[str] | None = None) -> int:
     print(report.summary())
     for v in report.records:
         print(f"  {v.record_id} v{v.version} · {v.status} · {v.value!s} · \"{te.excerpt(v.quote, 70)}\"")
-    return 0 if report.result is not None else 1
+    ok, lines = replay_check(report)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

@@ -113,3 +113,25 @@ def test_replay_of_a_mock_run_gives_the_same_records(tmp_path, monkeypatch):
     # replay runs with the network blocked and still rebuilds every record
     rep = replay(trace)
     assert rep.network_attempts == [] and rep.matches_run_end
+
+
+def test_replay_prints_a_verdict_and_fails_on_a_mismatch_with_the_stored_library(tmp_path, capsys,
+                                                                                  monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    import json
+    out = tmp_path / "out"
+    trace = _mock_run(out, "t01-contest,t03-grant")
+    capsys.readouterr()
+    assert main([str(trace), "--no-monitor"]) == 0
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("replay check:"))
+    n = len(records_from_trace(read_trace(trace)))
+    assert n and line.startswith(f"replay check: {n} of {n} records match the stored run")
+    # change one stored value by hand: the replay must say so and exit nonzero
+    lib = out / "library" / "library.jsonl"
+    rows = [json.loads(l) for l in lib.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows[0]["quote"] = rows[0]["quote"] + " (edited)"
+    lib.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    assert main([str(trace), "--no-monitor"]) == 1
+    text = capsys.readouterr().out
+    assert f"replay check: {n - 1} of {n} records match the stored run" in text
+    assert "mismatch: " + rows[0]["record_id"] in text
