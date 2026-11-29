@@ -250,7 +250,7 @@ def render(state: MonitorState, *, show_excerpts: bool = True, title: str = ""):
         calls.add_row(row.tool, row.summary, label)
 
     dec = Table(expand=True, show_edge=False, pad_edge=False, show_header=False)
-    dec.add_column(width=19, no_wrap=True)
+    dec.add_column(width=22, no_wrap=True)
     dec.add_column(ratio=1, overflow="fold")
     for d in list(state.decisions):
         word, style = _KIND_STYLE.get(d.kind, (d.kind.upper(), "bold"))
