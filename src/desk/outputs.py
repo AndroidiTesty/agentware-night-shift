@@ -110,8 +110,10 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    flagged: Collection[str] = ()) -> str:
     gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
     latest = [v for v in latest if v.record_id not in unseen]
-    out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. Every line below is a library record "
-           "with a quote checked word for word against its source.", ""]
+    out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. A record shown as verified has a quote "
+           "that code found word for word in its source. Records under \"Could not verify\" failed "
+           "that check (the reason is given); \"Left out by the planner\" and \"Sources skipped\" "
+           "list what was not stored at all.", ""]
     verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
     ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
     # "by Friday", "tomorrow": the quote is verified, the date is not; listed apart
