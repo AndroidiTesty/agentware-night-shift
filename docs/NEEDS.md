@@ -81,7 +81,11 @@ file decides; nobody edits `contracts.py` except builder A.
    (one `FILE=TEXT` per line); pass each line as `--note` so a regeneration keeps them, and the
    paragraph on the run's history in `tests/trap_pack/run_note.txt` as `--run-note`, e.g. in bash:
    `mapfile -t N < tests/trap_pack/reviewer_notes.txt; a=(); for n in "${N[@]}"; do a+=(--note "$n"); done;`
-   `python -m desk.trace_results tests/trap_pack/run_live2/traces/20261129T102442Z-ff5c.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"`.
+   `python -m desk.trace_results tests/trap_pack/run_live2/traces/20261129T112836Z-a3e2.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"`.
+   A new live re-run starts from an empty folder: move the old `run_live2/` out of the repo first
+   (`git rm` alone leaves its git-ignored library on disk, and the new run would read it as day 2),
+   run into the empty `run_live2/`, then commit its `library/` too (`.gitignore` excepts it), because the
+   replay's record-by-record check compares against it.
    The first live run's table and notes stay as scored in `tests/trap_pack/run_live/RESULTS.md` and
    `tests/trap_pack/run_live/reviewer_notes.txt`.
 9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
@@ -98,7 +102,7 @@ file decides; nobody edits `contracts.py` except builder A.
   answers change, re-record: `desk run --mock --live-planner --record recordings/mock_planner.json --no-monitor --out <empty dir>`, then `python -m desk.mock_record planner-table`.
 - C/Tom: `recordings/trap_pack_live.json` is a live planner run over the Trap Pack (plan and extract
   answers). `desk trap tests/trap_pack/inputs --answers recordings/trap_pack_live.json` replays it offline.
-  The live run's sandbox is committed as `tests/trap_pack/run_live2/` (live on 29 Nov, after the K changes); the
+  The live run's sandbox is committed as `tests/trap_pack/run_live2/` (live on 29 Nov, trace a3e2, after the O, P and R checks, from an empty folder); the
   earlier live run of 28 Nov stays in `tests/trap_pack/run_live/`; `tests/trap_pack/run/` is the git-ignored default of `desk trap`.
 - C (optional): `te.appended(run_id, stored, call)` is called with the `called` event; the runner
   falls back to two arguments while `trace_events` does not take it.

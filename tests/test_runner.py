@@ -432,7 +432,7 @@ def test_cli_says_what_code_did_next_to_the_planners_words(tmp_path, capsys):
     notes = list((tmp_path / "t" / "outbox").glob("*.eml"))
     assert notes and f"note to the owner written (outbox/{notes[0].name})" in line
     assert "recorded in an earlier live run" in line
-    assert "tests/trap_pack/run_live2/traces/" in out and "$0.1780" in out   # the trap's own live cost
+    assert "tests/trap_pack/run_live2/traces/" in out and "$0.1599" in out   # the trap's own live cost
 
 
 def test_console_with_a_narrow_code_page_prints_a_pound_sign_without_crashing():
