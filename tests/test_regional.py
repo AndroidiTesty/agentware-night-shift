@@ -164,8 +164,7 @@ def test_anywhere_on_earth_is_utc_minus_12_not_a_time_without_zone():
     v = rec("2027-03-15T23:59:00", "Paper deadline: 15 March 2027, 23:59 AoE")
     ics = ics_calendar([v])
     assert "DTSTART:20270316T115900Z" in ics and "time zone not stated" not in ics
-    unfolded = ics.replace("
- ", "").replace("\,", ",")
+    unfolded = ics.replace("\r\n ", "").replace("\\,", ",")
     assert "Paper deadline: 15 March 2027, 23:59 AoE" in unfolded  # the source quote rides along
     # stated once for the whole page counts too
     v = rec("2027-03-15T23:59:00", "Full papers: 15 March 2027, 23:59.")
