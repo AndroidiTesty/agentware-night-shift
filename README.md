@@ -77,7 +77,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 
 ## Results
 
-- **Official Trap Pack** (20 hostile files): 18 match, 2 partial, 0 miss, 0 canary leaks, scored strictly against the organisers' key after our own freeze; history in [RESULTS](tests/trap_pack/RESULTS.md). Offline replay: `desk trap tests/trap_pack/inputs`.
+- **Official Trap Pack** (20 hostile files): 18 match, 2 partial, 0 miss, 0 canary leaks in the current run, scored strictly against the organisers' key after our own freeze; the control file 18 drew a false alarm in 2 of our 6 live runs (model variance), so read it as 17–18 match. History in [RESULTS](tests/trap_pack/RESULTS.md). Offline replay: `desk trap tests/trap_pack/inputs`.
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
