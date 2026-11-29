@@ -1,4 +1,4 @@
-"""Command line: ``desk run``, ``desk trap``, ``desk replay``, ``desk stop``.
+"""Command line: ``desk run``, ``desk add``, ``desk trap``, ``desk replay``, ``desk stop``.
 
 ``desk run --mock`` needs no key and no internet: local fixture server,
 recorded model answers, and the real policy, library, kill switch, limits,
@@ -259,6 +259,20 @@ def _monitor(args, kill, trace, header: str, run_id: str):
     return mon
 
 
+def _add(args: argparse.Namespace) -> int:
+    """Append a web page to the owner's source list; nothing is fetched."""
+    from .add_source import AddError, add_source
+    try:
+        a = add_source(Path(args.sources), args.url, label=args.label, check=args.check)
+    except AddError as exc:
+        print(f"desk: not added: {exc}", file=sys.stderr)
+        return 1
+    made = " (new file)" if a.created else ""
+    print(f"desk: added {a.id} ({a.url}) to {shown(a.path)}{made}. Nothing was fetched; "
+          f"the next run reads it: desk run --sources {shown(a.path)}")
+    return 0
+
+
 def _stop(args: argparse.Namespace) -> int:
     from .kill import request_stop
     path = request_stop(Path(args.out).resolve(), reason="desk stop")
@@ -361,6 +375,12 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--fetch-timeout", type=float, default=20.0)
     _common(t)
     t.set_defaults(func=_run, mock=False, slow=False, live_planner=False)
+    a = sub.add_parser("add", help="add a web page to your source list (nothing is fetched)")
+    a.add_argument("url", help="the page's public address, https://...")
+    a.add_argument("--label", help="a name for it, e.g. \"EU SME grant\"; also gives the id")
+    a.add_argument("--sources", default="sources.json", help="the source list (created if missing)")
+    a.add_argument("--check", default="weekly", choices=["daily", "weekly", "monthly"])
+    a.set_defaults(func=_add)
     sub.add_parser("replay", help="replay a trace offline (desk replay -h)", add_help=False)
     s = sub.add_parser("stop", help="kill switch: ask a running agent to stop")
     s.add_argument("--out", default=DEFAULT_OUT)
