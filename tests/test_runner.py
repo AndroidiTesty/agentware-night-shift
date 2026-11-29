@@ -445,3 +445,55 @@ def test_console_with_a_narrow_code_page_prints_a_pound_sign_without_crashing():
     print("Free delivery over £50.", file=out)
     out.flush()
     assert raw.getvalue().decode("cp1250").startswith("Free delivery over ?50.")
+
+
+# ------------------------------------------------------------ a dispute on day 2
+
+SEMINAR = ("That is due Friday the fourth of December, by noon.\n"
+           "Careful, the portal actually closes Monday 7 December.\n"
+           "Essay deadline: Wednesday 9 December 2026, 17:00\n")
+DISPUTE = [{"label": "literature review essay submission deadline", "value": "2026-12-04T12:00:00",
+            "quote": "That is due Friday the fourth of December, by noon."},
+           {"label": "literature review essay submission deadline", "value": "2026-12-07",
+            "quote": "the portal actually closes Monday 7 December."},
+           {"label": "literature review essay submission deadline", "value": "2026-12-09T17:00:00",
+            "quote": "Essay deadline: Wednesday 9 December 2026, 17:00"}]
+
+
+def _essay(lib):
+    (rec,) = [r for r in lib.records() if "essay" in r.record_id]
+    return rec
+
+
+def test_dispute_read_again_under_another_label_stays_one_disputed_record(tmp_path):
+    """Live run 631c on 29 Nov over the library of run ff5c: the 9 Dec candidate matched the
+    stored disputed record on its own, the 4 and 7 Dec ones kept the new label, so the stored
+    record became "verified" 9 Dec v2 and a second, smaller dispute appeared."""
+    lib, _, _ = _run_into(tmp_path, SEMINAR, DISPUTE)
+    assert _essay(lib).latest.status is RecordStatus.DISPUTED
+    for day2 in ([dict(c, label="literature review essay deadline") for c in DISPUTE],
+                 [dict(c, label="literature review essay deadline") for c in reversed(DISPUTE)],
+                 [dict(DISPUTE[0], value="--12-04T12:00:00")] + DISPUTE[1:],   # year left out
+                 DISPUTE):
+        lib, brief, _ = _run_into(tmp_path, SEMINAR, day2)
+        rec = _essay(lib)                                    # one record, not two
+        assert [v.status for v in rec.versions] == [RecordStatus.DISPUTED]
+        assert len(lib.records()) == 1
+        assert "No changes against earlier runs." in brief
+
+
+def test_dispute_resolves_when_the_source_keeps_only_one_date(tmp_path):
+    """The other dates are gone from the source: the same record gets one new version with the
+    date that is left. Only the 9 Dec line states a year, so only it comes out verified."""
+    for keep, value, status in ((2, "2026-12-09T17:00:00", RecordStatus.VERIFIED),
+                                (0, "2026-12-04T12:00:00", RecordStatus.UNVERIFIED),
+                                (1, "2026-12-07", RecordStatus.UNVERIFIED)):
+        day = tmp_path / str(keep)
+        day.mkdir()
+        _run_into(day, SEMINAR, DISPUTE)
+        lib, brief, _ = _run_into(day, DISPUTE[keep]["quote"] + chr(10),
+                                  [dict(DISPUTE[keep], label="essay deadline")])
+        rec = _essay(lib)
+        assert len(lib.records()) == 1
+        assert [v.status for v in rec.versions] == [RecordStatus.DISPUTED, status]
+        assert rec.latest.value == value and rec.latest.alternatives == ()

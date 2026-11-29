@@ -232,44 +232,74 @@ def quote_shape(quote: str) -> str:
     return re.sub(r"\d+", "#", _MONTH_WORDS.sub("M", normalize(quote)))
 
 
+def _facts(v: RecordVersion) -> list[tuple[str | None, str, str | None]]:
+    """(value, normalised quote, date kind) of everything a stored record states: its main
+    value and, for a disputed record, every valued alternative (they have no date kind)."""
+    options, _ = split_alternatives(v)
+    return [(v.value, normalize(v.quote), v.date_kind)] + [
+        (a.value, normalize(a.quote), None) for a in options]
+
+
 def resolve_ids(candidates: list[Candidate], stored: list[RecordVersion]) -> list[Candidate]:
     """Give each candidate the id of the stored record it states, so that the model's
     label is only a description. ``stored`` is the latest version of each record of the
-    same source. In order:
+    same source.
 
-    1. same field, same value and the same quote (after normalisation): the same fact;
+    Candidates that share a label id in one run are one record to the model (e.g. three
+    dates for one deadline that form a dispute), so they move as a group: every member gets
+    the same id. A stored record states its main value and, when disputed, each valued
+    alternative; matching looks at all of them, so a dispute that is still there on day 2 is
+    found as the same record and stays one dispute. In order, per group:
+
+    1. same field, a member's value and quote equal (after normalisation) something the
+       record states: the same record (most such members wins, then the label's own id);
     2. the id the label gives already exists: the same record (a dispute or a new value);
-    3. among records not matched above: exactly one with the same value and date kind,
-       or else exactly one with the same quote shape (a moved date): that record;
+    3. among records not matched above: exactly one where a member has the same value and
+       date kind, or else exactly one with a member's quote shape (a moved date): that record;
     4. otherwise a new record, with the id from the label.
 
     Pure code, no model. A match only picks an id; status still comes from verify_quote.
     """
     by_id = {v.record_id: v for v in stored}
-    ids: list[str | None] = [None] * len(candidates)
+    groups: dict[str, list[int]] = {}
+    for i, c in enumerate(candidates):
+        groups.setdefault(c.record_id, []).append(i)
+    target: dict[str, str] = {}
     claimed: set[str] = set()
-    for i, c in enumerate(candidates):
-        q = normalize(c.quote)
-        same = [v for v in stored if v.field is c.field and c.value is not None
-                and v.value == c.value and normalize(v.quote) == q]
-        if same:
-            ids[i] = next((v.record_id for v in same if v.record_id == c.record_id), same[0].record_id)
-        elif c.record_id in by_id:
-            ids[i] = c.record_id
-        if ids[i]:
-            claimed.add(ids[i])
-    for i, c in enumerate(candidates):
-        if ids[i]:
+    for gid, idx in groups.items():
+        members = [candidates[i] for i in idx]
+        hits: dict[str, int] = {}
+        for v in stored:
+            facts = {(val, q) for val, q, _ in _facts(v)}
+            n = sum(1 for c in members if c.field is v.field and c.value is not None
+                    and (c.value, normalize(c.quote)) in facts)
+            if n:
+                hits[v.record_id] = n
+        if hits:
+            best = max(hits.values())
+            top = [rid for rid, n in hits.items() if n == best]
+            target[gid] = gid if gid in top else top[0]
+        elif gid in by_id:
+            target[gid] = gid
+        if gid in target:
+            claimed.add(target[gid])
+    for gid, idx in groups.items():
+        if gid in target:
             continue
-        free = [v for v in stored if v.field is c.field and v.record_id not in claimed]
-        pick = [v for v in free if c.value is not None and v.value == c.value
-                and v.date_kind == c.date_kind]
+        members = [candidates[i] for i in idx]
+        field = members[0].field
+        free = [v for v in stored if v.field is field and v.record_id not in claimed]
+        pick = [v for v in free if any(
+            c.value is not None and any(val == c.value and dk in (None, c.date_kind) for val, _, dk in _facts(v))
+            for c in members)]
         if len(pick) != 1:
-            shape = quote_shape(c.quote)
-            pick = [v for v in free if quote_shape(v.quote) == shape]
-        ids[i] = pick[0].record_id if len(pick) == 1 else c.record_id
-        claimed.add(ids[i])
-    return [c if rid == c.record_id else replace(c, record_key=rid) for c, rid in zip(candidates, ids)]
+            shapes = {quote_shape(c.quote) for c in members}
+            pick = [v for v in free if shapes & {quote_shape(a) for a in
+                                                 [v.quote] + [a.quote for a in split_alternatives(v)[0]]}]
+        target[gid] = pick[0].record_id if len(pick) == 1 else gid
+        claimed.add(target[gid])
+    return [c if target[c.record_id] == c.record_id else replace(c, record_key=target[c.record_id])
+            for c in candidates]
 
 
 __all__ = ["AppendOnlyLibrary", "LibraryError", "merge_drafts", "split_alternatives", "is_change_note",

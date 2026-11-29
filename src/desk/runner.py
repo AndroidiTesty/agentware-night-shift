@@ -135,6 +135,15 @@ class _TracedLLM:
         return resp
 
 
+def _same_day(a: str | None, b: str | None) -> bool:
+    """Two day values (``outputs._day``) are the same day; a value without a year
+    (``--12-04``) matches any year on the same month and day."""
+    if a == b:
+        return True
+    md = lambda d: d[2:7] if d.startswith("--") else d[5:10]  # noqa: E731
+    return bool(a and b and (a.startswith("--") or b.startswith("--")) and md(a) == md(b))
+
+
 @dataclass
 class Runner:
     specs: list[SourceSpec]
@@ -453,9 +462,17 @@ class Runner:
             base = next((v for v in reversed(self.library.history(rid))
                          if not v.reason.startswith(self._CROSS)), None)
             return base is not None and (draft.same_fact(base) or self._no_news(draft, base, rid))
+        alts = lambda v: [(a.quote, outputs._day(a.value)) for a in v.alternatives]  # noqa: E731
+        if draft.status is prev.status is RecordStatus.DISPUTED:
+            # The main value of a dispute is only the first candidate the model happened to
+            # list; the same quotes in another order are the same dispute, and a date read
+            # again from the same words with the year filled in ("--12-04" -> "2026-12-04")
+            # is the same day.
+            a, b = sorted(alts(draft), key=str), sorted(alts(prev), key=str)
+            return len(a) == len(b) and all(qa == qb and _same_day(da, db)
+                                            for (qa, da), (qb, db) in zip(a, b))
         if (draft.quote, draft.status, draft.date_kind) != (prev.quote, prev.status, prev.date_kind):
             return False
-        alts = lambda v: [(a.quote, outputs._day(a.value)) for a in v.alternatives]  # noqa: E731
         if alts(draft) != alts(prev):
             return False
         if draft.field.value == "deadline":
