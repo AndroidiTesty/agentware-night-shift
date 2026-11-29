@@ -21,7 +21,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[dev]"
-      - run: pytest
+      - run: pytest -rfE -p no:cacheprovider > pytest_out.txt 2>&1 || (tail -n 60 pytest_out.txt; exit 1)
+        shell: bash
+      - if: failure()
+        shell: bash
+        run: grep -E "^(FAILED|ERROR) " pytest_out.txt | head -n 20 | sed 's/^/::error::/' ; grep -E "^E  " pytest_out.txt | head -n 20 | sed 's/^/::error::/'
   gitleaks:
     runs-on: ubuntu-latest
     steps:
