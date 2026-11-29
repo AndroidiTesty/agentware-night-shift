@@ -101,7 +101,7 @@ def test_digest_lists_the_week_and_the_month_from_verified_deadlines_only():
 
 def test_mock_brief_shows_the_digest_and_the_fit_of_the_fixture_firm(tmp_path):
     from desk.mock import sandbox
-    from tests.test_runner import make
+    from test_runner import make
     with sandbox(only={"t01-contest", "t04-unchanged", "t08-pay", "t13-midnight"}) as sb:
         assert sb.fit is not None
         r, _ = make(sb, tmp_path)
