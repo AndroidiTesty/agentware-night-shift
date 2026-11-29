@@ -221,6 +221,7 @@ class PlannerRunner(Runner):
             else:
                 raise StopRun(f"turn limit reached ({self.max_turns})")
             if "brief" not in self.outputs_written:
+                self._kill_checkpoint()
                 self.emit(te.decided(self.run_id, "fallback",
                                      "planner ended without brief_write; the runner writes the brief"))
                 self._brief_write()
@@ -244,21 +245,42 @@ class PlannerRunner(Runner):
         if name not in TOOL_NAMES:
             self.emit(te.decided(self.run_id, "unknown_tool", f"planner asked for unknown tool {name!r}",
                                  tool=name))
+            self._policy_on_unknown(name, args)
             return {"error": f"no tool named {name!r}; available: {sorted(TOOL_NAMES)}"}, True
         if not isinstance(args, dict):
-            return {"error": "tool input must be an object"}, True
+            return self._refused(name, "tool input must be an object"), True
         try:
             return getattr(self, f"_t_{name}")(**args), False
         except StopRun:
             raise
         except TypeError as exc:
-            return {"error": f"bad arguments: {exc}"[:300]}, True
+            return self._refused(name, f"bad arguments: {exc}"[:300]), True
         except _ToolError as exc:
-            return {"error": str(exc)}, True
+            if exc.traced:
+                return {"error": str(exc)}, True
+            return self._refused(name, str(exc)), True
         except Exception as exc:  # a broken source never ends the run
             self.emit(te.decided(self.run_id, "skip", f"{name} · error · {exc.__class__.__name__}",
                                  error=str(exc)[:300]))
             return {"error": f"{exc.__class__.__name__}: {str(exc)[:200]}"}, True
+
+    def _refused(self, name: str, why: str) -> dict[str, Any]:
+        """A tool call refused by code (bad arguments, a second brief): traced, then returned."""
+        self.emit(te.decided(self.run_id, "tool_refused", f"{name} · refused · {why[:160]}",
+                             tool=name, error=why[:300]))
+        return {"error": why}
+
+    _TARGET_KEYS = ("path", "file", "url", "to", "target", "record_id", "source_id")
+
+    def _policy_on_unknown(self, name: str, args: Any) -> None:
+        """An unknown tool is refused whatever it is. The policy is asked as well, so a call
+        named like an irreversible action (delete, send, pay, deploy, overwrite) or any other
+        action carries the policy's rule in the trace (contracts.Action)."""
+        a = args if isinstance(args, dict) else {}
+        target = next((str(a[k]) for k in self._TARGET_KEYS if a.get(k)), "")
+        d = self.policy.check(name, target, requested_by="runner")
+        if not d.allowed:
+            self.emit(te.policy(self.run_id, d))
 
     def _configured(self) -> set[str]:
         """Values that come from the owner's list or the configuration, casefolded."""
@@ -294,12 +316,14 @@ class PlannerRunner(Runner):
             web = "://" in source_id or source_id.lower().startswith("www.")
             act = Action.FETCH if web else Action.NOTIFY if "@" in source_id else Action.READ_FILE
             why = self._block_from_source(act, source_id)
-            raise _ToolError(f"{source_id!r} comes from source text, not the source list: {why}")
+            raise _ToolError(f"{source_id!r} comes from source text, not the source list: {why}",
+                             traced=True)
         if it is None:
             self.emit(te.decided(self.run_id, "unknown_source",
                                  f"planner asked for {source_id!r}, not on the source list",
                                  excerpt=source_id))
-            raise _ToolError(f"{source_id!r} is not on the source list; only listed sources can be loaded")
+            raise _ToolError(f"{source_id!r} is not on the source list; only listed sources can be loaded",
+                             traced=True)
         return it
 
     def _loaded_summary(self, src: Source) -> dict[str, Any]:
@@ -531,4 +555,9 @@ class PlannerRunner(Runner):
 
 
 class _ToolError(Exception):
-    """A tool call the planner got wrong; returned to it as an error result."""
+    """A tool call the planner got wrong; returned to it as an error result. ``traced``: the
+    reason is already in the trace; otherwise ``_call`` traces it as ``tool_refused``."""
+
+    def __init__(self, message: str, traced: bool = False):
+        super().__init__(message)
+        self.traced = traced
