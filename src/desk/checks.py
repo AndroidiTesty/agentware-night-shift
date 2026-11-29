@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import date
+from . import clock
 
 # ---------------------------------------------------------------- time zones
 
@@ -221,7 +222,7 @@ def check_json_records(raw: str, today: date | None = None) -> list[str]:
                 rec.append(d)
         lists = [rec] if rec else []
         problems = [f"JSON: the file is cut off; {len(rec)} complete record(s) before the cut were read"] if rec else []
-    ref = _stamp(obj, raw) or today or date.today()
+    ref = _stamp(obj, raw) or today or clock.today()
     for recs in lists:
         if len(recs) < 2:
             continue

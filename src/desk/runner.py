@@ -849,7 +849,7 @@ class Runner:
         held = [v for v in latest if v.source_id in self.unavailable]
         if not held:
             return set()
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = clock.today().isoformat()
         since = self._unavailable_since()
         for sid in sorted({v.source_id for v in held}):
             day = since.get(sid, today)
