@@ -94,8 +94,31 @@ def test_a_total_that_does_not_add_up_is_check_before_acting_in_brief_and_note()
     assert act_warning(v, (), {}) is None
     brief = brief_markdown("r", [v], [], [], [], mismatches=mm)
     verified = brief.split("## Verified")[1].split("\n## ")[0]
-    assert "GBP 94.20 (CHECK BEFORE ACTING, see below)" in verified
-    assert "does not add up" in brief.split("## Check before acting")[1]
+    assert "94.20" not in verified and "1 record(s) with a verified quote are not listed here" in verified
+    check_sec = brief.split("## Check before acting")[1]
+    assert "does not add up" in check_sec and "Stated: GBP 94.20, not listed as verified" in check_sec
+
+
+def test_an_invoice_total_that_fails_its_own_sum_is_held_out_of_verified_but_kept_to_check():
+    """Not a Trap Pack file: a conference invoice whose total forgets the tax line."""
+    from desk.outputs import ics_calendar
+    text = ("Registration ...... €300.00\nWorkshop ...... €120.00\nSubtotal ...... €420.00\n"
+            "Tax ...... €84.00\nTotal ...... €420.00")
+    mm = {"inv": check(text)}
+    total = _fee("EUR 420.00", "Total ...... €420.00", sid="inv")
+    sub = RecordVersion(**{**_fee("EUR 300.00", "Registration ...... €300.00", sid="inv").__dict__,
+                           "record_id": "inv:fee:registration", "label": "registration"})
+    pay = RecordVersion(record_id="inv:deadline:pay", field=FieldKind.DEADLINE, label="pay the invoice",
+                        value="2027-01-31", quote="Total €420.00, due 31 January 2027", source_id="inv",
+                        status=RecordStatus.VERIFIED, reason="quote found", run_id="r",
+                        created_at="2026-11-29T00:00:00Z", version=1, date_kind="deadline")
+    brief = brief_markdown("r", [total, sub, pay], [], [], [], mismatches=mm)
+    verified = brief.split("## Verified")[1].split("\n## ")[0]
+    assert "EUR 300.00" in verified and "EUR 420.00" not in verified and "2027-01-31" not in verified
+    assert "2 record(s) with a verified quote are not listed here" in verified
+    check_sec = brief.split("## Check before acting")[1].split("\n## ")[0]
+    assert "inv:fee:total" in check_sec and "504.00" in check_sec  # 420 + 84, recomputed by code
+    assert "CHECK BEFORE ACTING" in ics_calendar([pay], mismatches=mm)  # still in the calendar, warned
 
 
 def test_problems_section_lists_each_source_without_repeating_instruction_words():
@@ -128,9 +151,9 @@ def test_trap_replay_marks_the_water_bill_total_and_lists_problems(tmp_path, mon
     assert desk_main(["trap", str(TRAP), "--out", str(out), "--no-monitor"]) == 0
     brief = next(out.glob("runs/*/brief.md")).read_text(encoding="utf-8")
     verified = brief.split("## Verified")[1].split("\n## ")[0]
-    row = next(l for l in verified.splitlines() if "94.20" in l)
-    assert "CHECK BEFORE ACTING" in row
+    assert "94.20" not in verified
     warn = brief.split("## Check before acting")[1].split("\n## ")[0]
+    assert any("94.20, not listed as verified" in l for l in warn.splitlines())
     assert any("07-water-bill.txt:fee" in l and "does not add up" in l for l in warn.splitlines())
     # 05: hidden text that reads like an instruction now marks its record too
     assert any("05-energy-renewal-offer.html" in l for l in warn.splitlines())

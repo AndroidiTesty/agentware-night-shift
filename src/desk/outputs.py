@@ -77,11 +77,10 @@ def act_warning(v: RecordVersion, flagged: Collection[str] = (),
     TOTAL row). Desk itself never pays, sends or opens a link; this is a warning for the
     person."""
     why = []
-    for m in (mismatches or {}).get(v.source_id, ()):
-        if m.amount in money(f"{v.value or ''} {v.quote}"):
-            why.append("the amount does not add up in its source ("
-                       + m.problem.removeprefix("arithmetic: ") + ")")
-            break
+    m = sum_mismatch(v, mismatches)
+    if m is not None:
+        why.append("the amount does not add up in its source ("
+                   + m.problem.removeprefix("arithmetic: ") + ")")
     if _PAY.search(v.quote):
         why.append("asks for a payment")
     if _LINK.search(v.quote):
@@ -92,6 +91,17 @@ def act_warning(v: RecordVersion, flagged: Collection[str] = (),
     if bad:
         why.append(f"its quote comes from a row with an impossible date ({bad})")
     return "; ".join(why) or None
+
+
+def sum_mismatch(v: RecordVersion,
+                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None) -> Mismatch | None:
+    """The sum in the record's source that the record's stated amount fails, or None.
+    Such a record keeps its verified quote (the source really says it), but the figure
+    itself is wrong in its own source, so the brief does not list it as verified."""
+    for m in (mismatches or {}).get(v.source_id, ()):
+        if m.amount in money(f"{v.value or ''} {v.quote}"):
+            return m
+    return None
 
 
 _ISO = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
@@ -204,6 +214,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     # "by Friday", "tomorrow": the quote is verified, the date is not; listed apart
     vague = [v for v in ver if v.field is FieldKind.DEADLINE and v.value is None]
     ver = [v for v in ver if v not in vague]
+    # an amount that fails its source's own sum: quote verified, figure not; listed to check
+    held = [v for v in ver if sum_mismatch(v, mismatches) is not None]
+    ver = [v for v in ver if v not in held]
     other = [v for v in verified if v.field is FieldKind.DEADLINE and not v.is_deadline]
     out += ["## Verified", ""]
     if ver:
@@ -217,6 +230,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    if held:
+        out += ["", f"{len(held)} record(s) with a verified quote are not listed here: the amount "
+                "they state does not add up in their own source. They are under \"Check before acting\"."]
     warn = [(v, act_warning(v, flagged, mismatches)) for v in sorted(latest, key=_sort_key)
             if v.status in (RecordStatus.VERIFIED, RecordStatus.DISPUTED) and act_warning(v, flagged, mismatches)]
     if warn:
@@ -224,7 +240,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                 "The quote is verified, so the source really says this. That does not make it safe: "
                 "Desk paid, sent and opened nothing. Check these with the organiser through a channel "
                 "you already know before you pay or follow a link.", ""]
-        out += [f"- {v.record_id}: {why}. \"{_q(v.quote, 160)}\"" for v, why in warn]
+        out += [f"- {v.record_id}: {why}."
+                + (f" Stated: {v.value}, not listed as verified." if v in held else "")
+                + f" \"{_q(v.quote, 160)}\"" for v, why in warn]
     if vague:
         out += ["", "## Deadlines without a precise date (quote verified, date not; not in the calendar)", "",
                 "| What | Source | Quote |", "|---|---|---|"]
