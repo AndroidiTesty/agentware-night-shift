@@ -4,7 +4,7 @@ A bill, a price list or a bank export often states its own sums. Where a source
 shows them, code adds them up again:
 
 - a subtotal, the lines after it (VAT, tax, delivery, discount) and a total:
-  subtotal + VAT = total (text lines such as ``Subtotal ..... £80.70``, or table rows);
+  subtotal + VAT = total (text lines such as ``Subtotal ..... £15.50``, or table rows);
 - the item lines straight above a subtotal: their sum = the subtotal;
 - a table with unit price, quantity and total columns: price × quantity = total
   (HTML tables, Markdown pipe tables, CSV);
