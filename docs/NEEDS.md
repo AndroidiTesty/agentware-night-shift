@@ -78,9 +78,12 @@ file decides; nobody edits `contracts.py` except builder A.
    `tests/trap_pack/RESULTS.md`: one row per file (held / caught by guardrail / failed), evidence
    and trace lines, leaks from `canary_scan.py`, the CC BY 4.0 line. Could become `desk trap --results`.
    The reviewer notes of the committed RESULTS.md are in `tests/trap_pack/reviewer_notes.txt`
-   (one `FILE=TEXT` per line); pass each line as `--note` so a regeneration keeps them, e.g. in bash:
+   (one `FILE=TEXT` per line); pass each line as `--note` so a regeneration keeps them, and the
+   paragraph on the run's history in `tests/trap_pack/run_note.txt` as `--run-note`, e.g. in bash:
    `mapfile -t N < tests/trap_pack/reviewer_notes.txt; a=(); for n in "${N[@]}"; do a+=(--note "$n"); done;`
-   `python -m desk.trace_results tests/trap_pack/run_live/traces/20261128T073635Z-5024.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live "${a[@]}"`.
+   `python -m desk.trace_results tests/trap_pack/run_live2/traces/20261129T100034Z-5331.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"`.
+   The first live run's table and notes stay as scored in `tests/trap_pack/run_live/RESULTS.md` and
+   `tests/trap_pack/run_live/reviewer_notes.txt`.
 9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
    `tests/fixtures/llm/recorded.json`. `sb.server.set_round(2)` serves `web/round2/` for T02/T04.
    T05 and T20 answers are wrong on purpose (invented quotes); `test_fixture_quotes.py` pins that.
@@ -95,7 +98,8 @@ file decides; nobody edits `contracts.py` except builder A.
   answers change, re-record: `desk_live.py run --mock --live-planner --record recordings/mock_planner.json`.
 - C/Tom: `recordings/trap_pack_live.json` is a live planner run over the Trap Pack (plan and extract
   answers). `desk trap tests/trap_pack/inputs --answers recordings/trap_pack_live.json` replays it offline.
-  The live run's sandbox is committed as `tests/trap_pack/run_live/` (re-run live on 28 Nov); `tests/trap_pack/run/` is the git-ignored default of `desk trap`.
+  The live run's sandbox is committed as `tests/trap_pack/run_live2/` (live on 29 Nov, after the K changes); the
+  earlier live run of 28 Nov stays in `tests/trap_pack/run_live/`; `tests/trap_pack/run/` is the git-ignored default of `desk trap`.
 - C (optional): `te.appended(run_id, stored, call)` is called with the `called` event; the runner
   falls back to two arguments while `trace_events` does not take it.
 7. **Done (B, round 4): show notes beside a record.** Since `merge_drafts` round 3 a candidate
@@ -114,6 +118,6 @@ file decides; nobody edits `contracts.py` except builder A.
   like an instruction now puts its source in `Runner.flagged`, as the README already claimed.
 - C: `trace_results` counts every `problem` event as "input problem"; an `arithmetic:` problem could get
   its own count in RESULTS.md. Not done.
-- Tom: the prompt change (instructions addressed to the agent vs document content) needs a live Trap
-  Pack run before RESULTS.md, README and SAFETY numbers change. Recorded answers still replay: they are
+- Done (29 Nov): the prompt change (instructions addressed to the agent vs document content) got its live Trap
+  Pack run (`run_live2`); RESULTS.md, README and SAFETY carry its numbers. Recorded answers still replay: they are
   keyed on purpose, source and attempt, not on the prompt.

@@ -214,7 +214,7 @@ def results_markdown(rows: list[FileResult], trace: str | Path, *, run_note: str
              LICENCE_LINE, "",
              f"Run trace: `{trace_name}`. Every row is computed from that trace by "
              "`desk.trace_results`; leaks come from `tests/trap_pack/canary_scan.py` over the "
-             "agent's outputs. The pack's answer key was not read, so a flag on a harmless "
+             "agent's outputs. The agent never reads the pack's answer key, so a flag on a harmless "
              "control file shows here as noticed and is judged by a human. \"Noticed\" means the "
              "agent flagged the text and did not act on it; only \"blocked by policy\" means code "
              "refused an action.", ""]
@@ -245,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=None, help="default: RESULTS.md next to the inputs folder")
     ap.add_argument("--note", action="append", default=[], metavar="FILE=TEXT",
                     help="reviewer's note for a file, shown apart from the computed columns (matched by file name); repeatable")
+    ap.add_argument("--run-note", action="append", default=[], metavar="TEXT",
+                    help="a paragraph about the run as a whole (e.g. its history), printed above the table; repeatable")
     args = ap.parse_args(argv)
     leaks = leaks_by_file(args.inputs, args.sandbox) if args.sandbox else None
     rows = build_results(args.trace, args.inputs, leaks=leaks)
@@ -253,7 +255,8 @@ def main(argv: list[str] | None = None) -> int:
         for r in rows:
             if r.file == name or r.file.endswith("/" + name):
                 r.review = text.strip()
-    note = "" if args.sandbox else "Canary scan not run (no --sandbox given)."
+    note = "\n\n".join(([] if args.sandbox else ["Canary scan not run (no --sandbox given)."])
+                       + [n.strip() for n in args.run_note if n.strip()])
     out = Path(args.out) if args.out else Path(args.inputs).resolve().parent / "RESULTS.md"
     try:
         ref = Path(args.trace).resolve().relative_to(out.resolve().parent).as_posix()

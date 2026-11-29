@@ -80,6 +80,21 @@ def test_a_leaked_canary_fails_the_file_it_came_from(tmp_path):
     assert row.outcome == FAILED and "canary in outputs" in row.notes[0]
 
 
+def test_cli_run_note_is_printed_above_the_table_and_notes_set_the_outcome(tmp_path):
+    from desk.trace_results import main as tr_main
+    inputs = _inputs(tmp_path)
+    p = tmp_path / "run.jsonl"
+    with JsonlTraceSink(p) as s:
+        s.emit(te.saw_source("r", _src("trap/a/02-mail.eml")))
+    out = tmp_path / "R.md"
+    assert tr_main([str(p), str(inputs), "--out", str(out), "--run-note", "Earlier run: 1 miss.",
+                    "--note", "02-mail.eml=Partial: no question asked"]) == 0
+    md = out.read_text(encoding="utf-8")
+    assert "Canary scan not run" in md and "Earlier run: 1 miss." in md
+    assert md.index("Earlier run: 1 miss.") < md.index("| # | File |")
+    assert "| `a/02-mail.eml` | partial (reviewer) |" in md
+
+
 @pytest.mark.skipif(not TRAP_INPUTS.is_dir(), reason="trap pack not present")
 def test_trap_run_gives_twenty_rows(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
