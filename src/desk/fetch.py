@@ -7,6 +7,7 @@ Standard library only, so there is no extra dependency to install.
 """
 from __future__ import annotations
 
+import json
 import socket
 import time
 import urllib.error
@@ -136,9 +137,52 @@ class Fetcher:
                 return res
         return res
 
-    def _once(self, url: str) -> FetchResult:
-        req = urllib.request.Request(url, method="GET", headers={
-            "User-Agent": USER_AGENT, "Accept": "text/html,text/plain,application/json,*/*;q=0.5"})
+    def post_json(self, url: str, payload: dict, gate: Gate) -> FetchResult:
+        """One read-only JSON search request (the TED Search API is a POST).
+
+        ``gate`` is the caller's policy check for exactly this POST; the GET gate of the
+        fetcher does not apply. robots.txt is respected as for a page, redirects are not
+        followed, and 5xx, connection errors and HTTP 429 are retried at most ``retries``
+        times (429 waits for Retry-After, at most 15 s)."""
+        try:
+            ok, why = gate(url)
+            if not ok:
+                return FetchResult(url, "blocked", reason=why)
+            if self.respect_robots:
+                allowed, why = self._robots_allows(url)
+                if not allowed:
+                    return FetchResult(url, "blocked", reason=why)
+            data = json.dumps(payload).encode("utf-8")
+            attempts: list[dict] = []
+            res = FetchResult(url, "error")
+            for i in range(self.retries + 1):
+                if self.should_cancel():
+                    raise FetchCancelled()
+                if i:
+                    wait = self.backoff * (2 ** (i - 1))
+                    if res.status == 429:
+                        ra = res.headers.get("retry-after", "")
+                        wait = min(float(ra), 15.0) if ra.isdigit() else 15.0
+                    self.sleep(wait)
+                res = self._once(url, method="POST", data=data)
+                attempts.append({"url": url, "outcome": res.outcome, "status": res.status,
+                                 "reason": res.reason})
+                if res.outcome == "redirect":
+                    res = FetchResult(url, "error", status=res.status, reason="redirect not followed for a search")
+                    break
+                if not (res.outcome == "error" and (res.status is None or res.status >= 500
+                                                    or res.status == 429)):
+                    break
+            res.url, res.final_url, res.attempts = url, url, attempts
+            return res
+        except FetchCancelled:
+            return FetchResult(url, "cancelled", reason="kill switch during fetch")
+
+    def _once(self, url: str, method: str = "GET", data: bytes | None = None) -> FetchResult:
+        headers = {"User-Agent": USER_AGENT, "Accept": "text/html,text/plain,application/json,*/*;q=0.5"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, method=method, data=data, headers=headers)
         start = time.monotonic()
         try:
             resp = _OPENER.open(req, timeout=self.timeout)
@@ -148,7 +192,7 @@ class Fetcher:
                 return FetchResult(url, "redirect", status=e.code, headers=headers)
             if e.code in (404, 410):
                 return FetchResult(url, "gone", status=e.code, reason=f"HTTP {e.code}")
-            return FetchResult(url, "error", status=e.code, reason=f"HTTP {e.code}")
+            return FetchResult(url, "error", status=e.code, headers=headers, reason=f"HTTP {e.code}")
         except (socket.timeout, TimeoutError):
             return FetchResult(url, "timeout", reason=f"no response in {self.timeout:g} s")
         except urllib.error.URLError as e:

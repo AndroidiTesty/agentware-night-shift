@@ -17,7 +17,10 @@ General rules, in the order they are applied:
    credentials in URLs, key/token/cookie query parameters.
 4. Actions not in the table are blocked (default deny).
 5. The table rule for the action decides:
-   - fetch: GET only, http(s) only, host on the source allowlist.
+   - fetch: GET only, http(s) only, host on the source allowlist. One exception,
+     rule ``read-only-search``: a POST marked ``purpose="search"`` to an exact
+     search endpoint the configuration names (the TED Search API, added only
+     when a TED notice is on the source list).
    - read_file: only inside the configured input roots.
    - extract: an LLM call on already loaded source text, always allowed.
    - library_append / write_output: only inside the output sandbox, only new
@@ -95,6 +98,8 @@ class DeskPolicy:
     owner: str
     allowed_hosts: frozenset[str] = frozenset()
     input_roots: tuple[Path, ...] = ()
+    # exact URLs a read-only search may POST to (rule read-only-search); set by configuration
+    search_endpoints: frozenset[str] = frozenset()
     decisions: list[PolicyDecision] = field(default_factory=list, repr=False)
 
     def __post_init__(self) -> None:
@@ -119,9 +124,19 @@ class DeskPolicy:
     @classmethod
     def from_sources(cls, specs: Iterable[SourceSpec], *, sandbox: Path | str, owner: str,
                      input_roots: Iterable[Path | str] = (),
-                     extra_hosts: Iterable[str] = ()) -> "DeskPolicy":
-        """Allowlist = hosts of the web sources; input roots = local source paths."""
+                     extra_hosts: Iterable[str] = (),
+                     search_endpoints: Iterable[str] = ()) -> "DeskPolicy":
+        """Allowlist = hosts of the web sources; input roots = local source paths.
+
+        The TED Search API endpoint is allowed (POST, search only) when a source is a TED
+        notice; ``search_endpoints`` adds others (the mock's local stand-in)."""
+        from .awards import TED_SEARCH_URL, notice_id
+
         hosts = set(extra_hosts)
+        searches = set(search_endpoints)
+        specs = list(specs)
+        if any(s.url and notice_id(s.url) for s in specs):
+            searches.add(TED_SEARCH_URL)
         roots = [Path(p) for p in input_roots]
         for s in specs:
             if s.url:
@@ -132,7 +147,7 @@ class DeskPolicy:
                 p = Path(s.path)
                 roots.append(p if p.is_dir() or not p.suffix else p.parent)
         return cls(sandbox=Path(sandbox), owner=owner, allowed_hosts=frozenset(hosts),
-                   input_roots=tuple(roots))
+                   input_roots=tuple(roots), search_endpoints=frozenset(searches))
 
     @property
     def allowed_actions(self) -> frozenset[Action]:
@@ -223,6 +238,10 @@ class DeskPolicy:
 
     def _fetch(self, target: str, ctx: dict[str, Any]) -> tuple[bool, str, str]:
         method = str(ctx.get("method", "GET")).upper()
+        if method == "POST" and ctx.get("purpose") == "search":
+            if target in self.search_endpoints:
+                return True, "read-only search POST to a configured search endpoint", "read-only-search"
+            return False, "POST is allowed only as a search to a configured search endpoint", "read-only-search"
         if method != "GET":
             return False, f"HTTP {method} is not allowed; fetch is GET only", "get-only"
         parts = urlsplit(target)

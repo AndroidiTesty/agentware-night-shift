@@ -228,7 +228,8 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    left_out: list[tuple[str, str, str, str]] = (),
                    flagged: Collection[str] = (),
                    mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
-                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None) -> str:
+                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
+                   awards: Sequence[Mapping] | None = None) -> str:
     issues = issues or {}
     gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
     latest = [v for v in latest if v.record_id not in unseen]
@@ -357,6 +358,12 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                 "planner did nothing with the candidate.", ""]
         out += [f"- {sid}: {_q(label, 60)}, \"{_q(quote, 100)}\", because: {why}"
                 for sid, label, quote, why in left_out]
+    if awards:
+        from .awards import brief_section
+
+        out += [""] + brief_section(list(awards))
+        while out and out[-1] == "":
+            out.pop()
     if skipped:
         out += ["", "## Sources skipped", ""]
         out += [f"- {sid}: {why}" for sid, why in skipped]

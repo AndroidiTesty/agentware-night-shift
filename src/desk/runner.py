@@ -9,11 +9,12 @@ done, stopped (kill switch or limit) or error.
 """
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import threading
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from .extract import extract
 from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
+from . import awards as awards_mod
 from . import outputs
 from .consistency import Mismatch, check as check_sums
 
@@ -159,6 +161,10 @@ class Runner:
     mode: str = "live"
     fetcher: Fetcher | None = None
     trigger: str = "manual"  # "manual" (a person ran it) or "schedule" (desk watch, cron, Task Scheduler)
+    # past awards (desk.awards): hosts whose notice URLs are TED notices, and the search endpoint
+    ted_hosts: frozenset[str] = awards_mod.TED_HOSTS
+    ted_api: str = awards_mod.TED_SEARCH_URL
+    awards_today: date | None = None  # the day the 24-month window ends; None = today (UTC)
 
     def __post_init__(self) -> None:
         self.out_dir = Path(self.out_dir)
@@ -185,6 +191,7 @@ class Runner:
         self.noted: set[str] = set()
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
+        self.awards: list[dict[str, Any]] | None = None  # past awards per TED source, once per run
         if self.fetcher is None:
             self.fetcher = Fetcher(self._gate, should_cancel=self.kill.is_set)
 
@@ -620,15 +627,139 @@ class Runner:
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"write_output · {path.name}"))
         written[name] = str(path)
 
+    # ------------------------------------------------------------ past awards (TED)
+
+    def _search_gate(self, url: str) -> tuple[bool, str]:
+        d = self.policy.check(Action.FETCH, url, method="POST", purpose="search", requested_by="runner")
+        if not d.allowed:
+            self.emit(te.policy(self.run_id, d))
+        return d.allowed, d.reason
+
+    def _cached_search(self, body: dict[str, Any], day: str) -> tuple[dict[str, Any], str] | None:
+        """The same search stored by an earlier run in this sandbox on the same day (UTC)."""
+        runs = self.out_dir / "runs"
+        if not runs.is_dir():
+            return None
+        for f in sorted(runs.glob("*/awards_*.json"), reverse=True):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            s = d.get("search") or {}
+            if s.get("request", {}).get("body") == body and s.get("fetched_on") == day:
+                return d, f.relative_to(self.out_dir).as_posix()
+        return None
+
+    def _search(self, sid: str, kind: str, body: dict[str, Any], label: str,
+                count: tuple[str, str] | None = None, cached: tuple[dict[str, Any], str] | None = None):
+        """One POST to the search API (or its answer cached today), traced as ``ted_search``.
+
+        ``count`` = (buyer country, own notice): the award counts are computed before the
+        ``got`` line is written, so the trace holds the response and the counts made from it.
+        Returns (response, headers, error, counts, got event).
+        """
+        self._checkpoint()
+        if cached is not None:
+            d, rel = cached
+            call = self.emit(te.called(self.run_id, "ted_search", f"ted_search · cache · same search "
+                                       f"on the same day ({rel})", sid, url=self.ted_api, kind=kind, body=body))
+            resp, headers, res_status, attempts = d["search"]["response"], {}, "cache", []
+            if d["search"].get("recorded_on"):
+                headers = {"x-desk-recorded-on": d["search"]["recorded_on"]}
+        else:
+            call = self.emit(te.called(self.run_id, "ted_search", f"ted_search · POST {self.ted_api} · "
+                                       f"{label}", sid, url=self.ted_api, kind=kind, body=body))
+            res = self.fetcher.post_json(self.ted_api, body, self._search_gate)
+            if res.outcome == "cancelled":
+                self.emit(te.got(self.run_id, call, CallStatus.CANCELLED, "ted_search · cancelled by kill switch"))
+                raise StopRun(stop_reason(self.kill, None) or "kill switch")
+            resp, err, headers, res_status, attempts = None, "", res.headers, res.status, res.attempts
+            if res.ok:
+                try:
+                    resp = json.loads(res.body.decode("utf-8"))
+                except ValueError:
+                    err = "the API answer is not JSON"
+                if resp is not None and not (isinstance(resp, dict) and isinstance(resp.get("notices"), list)):
+                    resp, err = None, "the API answer has no notices list"
+            else:
+                err = f"{res.outcome}: {res.reason}"
+            if resp is None:
+                st = CallStatus.BLOCKED if res.outcome == "blocked" else CallStatus.ERROR
+                ev = self.emit(te.got(self.run_id, call, st, f"ted_search · {err}", kind=kind,
+                                      attempts=attempts))
+                return None, headers, err, None, ev
+        counts = None
+        extra: dict[str, Any] = {}
+        if count is not None:
+            counts = awards_mod.award_stats(resp["notices"], count[0], exclude=count[1])
+            extra = {"buyer_country": count[0], "exclude": count[1], "counts": counts}
+        if cached is not None:
+            extra["cached_from"] = cached[1]
+        ev = self.emit(te.got(self.run_id, call, CallStatus.OK,
+                              f"ted_search · {res_status} · {len(resp['notices'])} notice(s) of "
+                              f"{resp.get('totalNoticeCount')}", kind=kind, body=body,
+                              response=awards_mod.strip_links(resp), attempts=attempts, **extra))
+        return resp, headers, "", counts, ev
+
+    def _awards_for(self, sid: str, pub: str, today: date) -> dict[str, Any]:
+        item: dict[str, Any] = {"source_id": sid, "notice": pub}
+        lbody = awards_mod.lookup_body(pub)
+        lookup, _, err, _, _ = self._search(sid, "lookup", lbody, f"notice {pub}")
+        if lookup is None:
+            item["error"] = f"the TED notice could not be looked up ({err})"
+            return item
+        cpv, country = awards_mod.subject(lookup, pub)
+        if not cpv or not country:
+            item["error"] = "the TED record of the notice states no CPV code or buyer country"
+            return item
+        body = awards_mod.search_body(cpv, country, today)
+        start, end = awards_mod.window(today)
+        item.update(cpv=cpv, country=country, window=[start.isoformat(), end.isoformat()])
+        resp, headers, err, counts, ev = self._search(
+            sid, "awards", body, f"past awards CPV {cpv} {country}", count=(country, pub),
+            cached=self._cached_search(body, today.isoformat()))
+        if resp is None:
+            item["error"] = f"the TED search failed ({err})"
+            return item
+        item.update(recorded_on=headers.get("x-desk-recorded-on"), fetched_on=today.isoformat(),
+                    lookup={"request": {"url": self.ted_api, "body": lbody}, "response": lookup},
+                    search={"request": {"url": self.ted_api, "body": body}, "fetched_on": today.isoformat(),
+                            "recorded_on": headers.get("x-desk-recorded-on"), "response": resp},
+                    counts=counts, total=resp.get("totalNoticeCount"), seq=ev.seq)
+        return item
+
+    def _past_awards(self, run_dir: Path, written: dict[str, str]) -> None:
+        """For each TED notice on the source list: past award counts (desk.awards), once per run."""
+        if self.awards is not None:
+            return
+        self.awards = []
+        today = self.awards_today or datetime.now(timezone.utc).date()
+        for spec in self.specs:
+            pub = awards_mod.notice_id(spec.url or "", self.ted_hosts)
+            if not pub:
+                continue
+            item = self._awards_for(spec.id, pub, today)
+            if "counts" in item:
+                safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", spec.id)
+                path = run_dir / f"awards_{safe}.json"
+                item["file"] = path.relative_to(self.out_dir).as_posix()
+                stored = {k: item[k] for k in ("source_id", "notice", "cpv", "country", "window",
+                                               "lookup", "search", "counts")}
+                self._write(path, json.dumps(stored, ensure_ascii=False, indent=1) + "\n",
+                            f"awards {spec.id}", written)
+            self.awards.append(item)
+
     def _write_outputs(self) -> dict[str, str]:
         latest = [r.latest for r in self.library.records()]
         written: dict[str, str] = {}
         run_dir = self.out_dir / "runs" / self.run_id
         unseen = self._unseen(latest)
+        self._past_awards(run_dir, written)
         self._write(run_dir / "brief.md",
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
                                            unseen=unseen, left_out=self.left_out, flagged=self.flagged,
-                                           mismatches=self.mismatches, issues=self.issues),
+                                           mismatches=self.mismatches, issues=self.issues,
+                                           awards=self.awards),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],
