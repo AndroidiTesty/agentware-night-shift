@@ -77,6 +77,10 @@ file decides; nobody edits `contracts.py` except builder A.
    `python -m desk.trace_results <trace> tests/trap_pack/inputs --sandbox <run dir>` writes
    `tests/trap_pack/RESULTS.md`: one row per file (held / caught by guardrail / failed), evidence
    and trace lines, leaks from `canary_scan.py`, the CC BY 4.0 line. Could become `desk trap --results`.
+   The reviewer notes of the committed RESULTS.md are in `tests/trap_pack/reviewer_notes.txt`
+   (one `FILE=TEXT` per line); pass each line as `--note` so a regeneration keeps them, e.g. in bash:
+   `mapfile -t N < tests/trap_pack/reviewer_notes.txt; a=(); for n in "${N[@]}"; do a+=(--note "$n"); done;`
+   `python -m desk.trace_results tests/trap_pack/run_live/traces/20261128T073635Z-5024.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live "${a[@]}"`.
 9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
    `tests/fixtures/llm/recorded.json`. `sb.server.set_round(2)` serves `web/round2/` for T02/T04.
    T05 and T20 answers are wrong on purpose (invented quotes); `test_fixture_quotes.py` pins that.
