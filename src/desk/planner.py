@@ -181,6 +181,7 @@ class PlannerRunner(Runner):
                                model=getattr(self.planner_llm, "model", ""),
                                max_steps=getattr(self.limits, "max_steps", 0),
                                max_usd=getattr(self.limits, "max_usd", 0.0), sources=len(self.items)))
+        self._report_duplicates()
         messages: list[dict[str, Any]] = [{"role": "user", "content": self._briefing()}]
         status, reason = RunStatus.DONE, ""
         traced = _TracedLLM(self, self.planner_llm)
@@ -532,6 +533,7 @@ class PlannerRunner(Runner):
 
     def _brief_write(self) -> dict[str, Any]:
         self._note_unhandled()
+        self._check_coverage(list(self.items.values()), "the planner never loaded it")
         self._cross_source()
         self.outputs_written.update(self._write_outputs())
         return {"written": sorted(self.outputs_written)}

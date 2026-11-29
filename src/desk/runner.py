@@ -196,6 +196,9 @@ class Runner:
         self.asked: list[tuple[str, str]] = []  # (record_id, question) from the planner
         self.outbox: list[str] = []
         self.awards: list[dict[str, Any]] | None = None  # past awards per TED source, once per run
+        self.read_ids: set[str] = set()     # sources loaded in this run (coverage check)
+        self.duplicates: list[tuple[str, str]] = []  # (source id, why) of list entries read once only
+        self.unavailable: dict[str, str] = {}  # source id -> why, for sources gone (404/410) in this run
         if self.fetcher is None:
             self.fetcher = Fetcher(self._gate, should_cancel=self.kill.is_set)
 
@@ -237,20 +240,60 @@ class Runner:
             raise StopRun(why)
 
     def _expand(self) -> list[WorkItem]:
+        """The list as work items. A second entry with the same id or the same page address
+        (scheme and host case, default port, trailing slash and #fragment ignored) is read
+        once only and named in ``self.duplicates``; ``_report_duplicates`` traces it."""
+        from .add_source import same_page
         items: list[WorkItem] = []
+        ids: dict[str, str] = {}
+        pages: dict[str, str] = {}
+        self.duplicates = []
         for spec in self.specs:
+            if spec.id in ids:
+                self.duplicates.append((spec.id, "duplicate source: this id is listed twice; "
+                                                 "only the first entry is read"))
+                continue
+            ids[spec.id] = spec.id
             if spec.url:
+                key = same_page(spec.url)
+                if key in pages:
+                    self.duplicates.append((spec.id, f"duplicate source: same page as {pages[key]}; "
+                                                     "read once, under that id"))
+                    continue
+                pages[key] = spec.id
                 items.append(WorkItem(spec.id, spec, url=spec.url))
             elif spec.path:
                 p = Path(spec.path)
                 p = p if p.is_absolute() else self.base_dir / p
-                if p.is_dir():
-                    for f in list_files(p):
-                        rel = f.relative_to(p).as_posix()
-                        items.append(WorkItem(f"{spec.id}/{rel}", spec, path=f))
-                else:
-                    items.append(WorkItem(spec.id, spec, path=p))
+                files = [(f"{spec.id}/{f.relative_to(p).as_posix()}", f) for f in list_files(p)] \
+                    if p.is_dir() else [(spec.id, p)]
+                for sid, f in files:
+                    key = "file:" + str(f.resolve()).casefold()
+                    if key in pages:
+                        self.duplicates.append((sid, f"duplicate source: same file as {pages[key]}; "
+                                                     "read once, under that id"))
+                        continue
+                    pages[key] = sid
+                    items.append(WorkItem(sid, spec, path=f))
         return items
+
+    def _report_duplicates(self) -> None:
+        """One warning per duplicate list entry: in the trace and under "Sources skipped"."""
+        for sid, why in self.duplicates:
+            self.skipped.append((sid, why))
+            self.emit(te.decided(self.run_id, "duplicate_source", f"{sid} · {why}", sid))
+
+    def _check_coverage(self, items: list[WorkItem], why: str) -> list[str]:
+        """Code, not the planner, checks that every listed source was read or has a recorded
+        reason why not (skipped, failed, blocked, duplicate). Any other one gets a problem
+        line in the brief ("not read this run") and a trace event. Returns their ids."""
+        accounted = self.read_ids | {sid for sid, _ in self.skipped}
+        missing = [it.source_id for it in items if it.source_id not in accounted]
+        for sid in missing:
+            text = f"not read this run: {why}"
+            ev = self.emit(te.decided(self.run_id, "not_read", f"{sid} · {text}", sid, reason=why))
+            self._issue(sid, "problem", ev, text)
+        return missing
 
     # ------------------------------------------------------------ run
 
@@ -261,6 +304,7 @@ class Runner:
                                max_steps=getattr(self.limits, "max_steps", 0),
                                max_usd=getattr(self.limits, "max_usd", 0.0), sources=len(items)))
         status, reason = RunStatus.DONE, f"{len(items)} source(s) processed"
+        self._report_duplicates()
         try:
             for item in items:
                 self._checkpoint()
@@ -278,6 +322,7 @@ class Runner:
                                          item.source_id, error=str(exc)[:300]))
                 self.limits.charge(steps=1)  # a step is one finished source
             self._kill_checkpoint()  # a stop during the last source writes no outputs
+            self._check_coverage(items, "the run did not reach it")
             self._cross_source()
             outputs_written = self._write_outputs()
             self._kill_checkpoint()
@@ -312,6 +357,8 @@ class Runner:
                 self.emit(te.got(self.run_id, call, st, f"fetch · {res.outcome} · {res.reason}",
                                  outcome=res.outcome, attempts=res.attempts))
                 self.skipped.append((item.source_id, f"{res.outcome}: {res.reason}"))
+                if res.outcome == "gone":
+                    self.unavailable[item.source_id] = f"{res.outcome}: {res.reason}"
                 return None
             self.emit(te.got(self.run_id, call, CallStatus.OK,
                              f"fetch · {res.status} · {len(res.body)} bytes", attempts=res.attempts))
@@ -346,6 +393,7 @@ class Runner:
 
     def _observe(self, item: WorkItem, src: Source) -> None:
         self.sources_seen += 1
+        self.read_ids.add(src.id)
         self.texts[src.id] = src.text
         self.emit(te.saw_source(self.run_id, src, "fetch" if item.url else "read_file"))
         for ev in te.hidden_text(self.run_id, src):
@@ -596,7 +644,7 @@ class Runner:
             return {"sent": False, "blocked": True, "reason": d.reason}
         latest = [r.latest for r in self.library.records()]
         today = datetime.now(timezone.utc).date()
-        unseen = self._unseen(latest)
+        unseen = self._unseen(latest) | {v.record_id for v in latest if v.source_id in self.unavailable}
         latest = [v for v in latest if v.record_id not in unseen]
         due = outputs.due_within(latest, today, days=14)
         disputed = outputs.disputed_within(latest, today, days=14)
@@ -776,10 +824,51 @@ class Runner:
                             f"awards {spec.id}", written)
             self.awards.append(item)
 
+    _SINCE = re.compile(r"source unavailable since (\d{4}-\d{2}-\d{2}) \(([^():]+):")
+
+    def _unavailable_since(self) -> dict[str, str]:
+        """Source id -> the day an earlier brief in this sandbox first said it was unavailable.
+        Read from the newest earlier brief, so no state file is kept and nothing is rewritten."""
+        runs = self.out_dir / "runs"
+        try:
+            briefs = sorted(((p.stat().st_mtime, p.parent.name, p) for p in runs.glob("*/brief.md")
+                             if p.parent.name != self.run_id), key=lambda t: t[:2]) if runs.is_dir() else []
+            if not briefs:
+                return {}
+            text = briefs[-1][2].read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return {}
+        return {sid: day for day, sid in self._SINCE.findall(text)}
+
+    def _hold_unavailable(self, latest: list[RecordVersion]) -> set[str]:
+        """Records whose source is gone (404/410) in this run do not stay "verified" in this
+        run's brief, calendar or note: each becomes a line under its source's problems with
+        the day the source went missing and the day it was last verified. The library is not
+        touched (append-only); a later run that reads the source again shows them as before."""
+        held = [v for v in latest if v.source_id in self.unavailable]
+        if not held:
+            return set()
+        today = datetime.now(timezone.utc).date().isoformat()
+        since = self._unavailable_since()
+        for sid in sorted({v.source_id for v in held}):
+            day = since.get(sid, today)
+            ev = self.emit(te.decided(self.run_id, "source_unavailable",
+                                      f"{sid} · {self.unavailable[sid]} · its records are not shown as current",
+                                      sid, since=day, records=[v.record_id for v in held if v.source_id == sid]))
+            for v in sorted((v for v in held if v.source_id == sid), key=lambda v: v.record_id):
+                ver = [h for h in self.library.history(v.record_id) if h.status is RecordStatus.VERIFIED]
+                last = f"last verified {ver[-1].created_at[:10]}" if ver else f"never verified ({v.status.value})"
+                self._issue(sid, "unavailable", ev,
+                            f"source unavailable since {day} ({sid}: {self.unavailable[sid]}), {last}: "
+                            f"{v.record_id} = {outputs.show_value(v.value)}")
+        return {v.record_id for v in held}
+
     def _write_outputs(self) -> dict[str, str]:
         latest = [r.latest for r in self.library.records()]
         written: dict[str, str] = {}
         run_dir = self.out_dir / "runs" / self.run_id
+        held = self._hold_unavailable(latest)
+        latest = [v for v in latest if v.record_id not in held]
         unseen = self._unseen(latest)
         fits = judge_fit([v for v in latest if v.record_id not in unseen], self.fit)
         self._past_awards(run_dir, written)

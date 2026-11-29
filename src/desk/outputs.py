@@ -178,6 +178,7 @@ def issue_lines(source_id: str, issues: Sequence[SourceIssue]) -> list[str]:
     seq = _seqs(issues)
     out = [f"- {source_id}" + (f" (trace seq {seq})" if seq else "")]
     out += [f"  - input problem: {_q(i.text, 200)}" for i in probs]
+    out += [f"  - {_q(i.text, 300)}" for i in issues if i.kind == "unavailable"]
     if hidden:
         chans = ", ".join(sorted({i.text for i in hidden if i.text}))
         out.append(f"  - {len(hidden)} hidden text(s) that read like an instruction to the agent"
