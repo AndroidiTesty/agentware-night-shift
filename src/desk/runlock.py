@@ -69,9 +69,10 @@ class RunLock:
         d = self._read()
         pid = d.get("pid") if isinstance(d.get("pid"), int) else 0
         try:
-            age = time.time() - self.path.stat().st_mtime
+            since = d.get("ts") if isinstance(d.get("ts"), (int, float)) else self.path.stat().st_mtime
         except OSError:
             return "lock vanished"
+        age = time.time() - since
         if age > STALE_AFTER_S:
             return f"lock from pid {pid or '?'} is {age / 3600:.0f} h old"
         if not d:
@@ -99,7 +100,7 @@ class RunLock:
                     pass
                 continue
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({"pid": os.getpid(),
+                json.dump({"pid": os.getpid(), "ts": time.time(),
                            "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, f)
             self._held = True
             return self

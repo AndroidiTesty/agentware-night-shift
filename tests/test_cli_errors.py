@@ -88,8 +88,7 @@ def test_old_lock_is_taken_over(tmp_path):
     out = tmp_path / "o"
     out.mkdir()
     lf = out / LOCK_FILE
-    lf.write_text(json.dumps({"pid": os.getpid(), "started": "x"}), encoding="utf-8")
-    os.utime(lf, (1, 1))
+    lf.write_text(json.dumps({"pid": os.getpid(), "started": "x", "ts": 1}), encoding="utf-8")
     lock = RunLock(out).acquire()
     assert lock.took_over and "h old" in lock.took_over
     lock.release()
