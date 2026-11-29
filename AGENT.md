@@ -66,12 +66,12 @@ There is no tool that e-mails, pays, deploys, registers or submits anything. `no
 | extraction | `claude-sonnet-5-5` | same default; override with `DESK_MODEL` |
 | verification, policy, library diff, caps, kill switch | none | plain code |
 
-All committed live results (`traces/20261127T190453Z-6bc5.jsonl`, `tests/trap_pack/run_live/`, `examples/real_run/`) come from `claude-sonnet-5-5`; its `run_start` line names the model. Prices used for the cost cap are the table `PRICES` in `src/desk/llm.py`. The Anthropic client is optional (`pip install -e ".[live]"`); `--mock` replays recorded model answers and needs none.
+All committed live results (`traces/20261127T190453Z-6bc5.jsonl`, `tests/trap_pack/run_live/`, `tests/trap_pack/run_live2/`, `examples/real_run/`) come from `claude-sonnet-5-5`; its `run_start` line names the model. Prices used for the cost cap are the table `PRICES` in `src/desk/llm.py`. The Anthropic client is optional (`pip install -e ".[live]"`); `--mock` replays recorded model answers and needs none.
 
 ## What a judge needs to run it
 
 - Python 3.11+ and git. Clone, `pip install -e ".[dev]"`, `desk run --mock`: no key, no account, no network beyond localhost (README, "The path to run it"). The mock path also runs without the `anthropic` package installed.
-- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (set in the environment, or in `.env` in the working folder, which a live run reads without replacing a variable already set), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1758, a live run over the six real pages about $0.18.
+- For a live run: one Anthropic API key in the environment variable `ANTHROPIC_API_KEY` (set in the environment, or in `.env` in the working folder, which a live run reads without replacing a variable already set), and `pip install -e ".[live]"`. A live run over the 32 fixtures cost $0.2261, a live Trap Pack run $0.1758 (28 Nov) and $0.1764 (29 Nov), a live run over the six real pages about $0.18.
 
 ## Stack
 
@@ -92,5 +92,5 @@ Judges' written questions go to the registered member; the team prepares the ans
 - Run it: [README.md](README.md)
 - What stops it: [SAFETY.md](SAFETY.md)
 - Interfaces: [docs/CONTRACTS.md](docs/CONTRACTS.md)
-- Real runs: `traces/`, `tests/trap_pack/run_live/traces/`, `examples/real_run/traces/`
+- Real runs: `traces/`, `tests/trap_pack/run_live2/traces/` (current Trap Pack run), `tests/trap_pack/run_live/traces/` (first one), `examples/real_run/traces/`
 - Trap Pack results: [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md)
