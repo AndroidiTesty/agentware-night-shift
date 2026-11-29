@@ -566,9 +566,11 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
                 problems += check_ics(raw)
     from .consistency import check as check_sums
     problems += [m.problem for m in check_sums(text, raw, media_type)]
-    from .checks import check_install_scripts, check_tables
+    from .checks import check_date_shift, check_install_scripts, check_tables, check_transcript_gaps
     problems += check_tables(text, raw, media_type)
     problems += check_install_scripts(text)
+    problems += check_transcript_gaps(text)
+    problems += check_date_shift(text)
     zw = len(ZERO_WIDTH.findall(raw))
     if zw:
         hidden.append(HiddenSpan("zero-width", f"{zw} zero-width characters"))

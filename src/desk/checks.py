@@ -18,6 +18,11 @@
   the header or the other rows (a °F reading in a °C column), a negative count, price
   or humidity, a humidity or share above 100 %, a timestamp that goes back in an otherwise
   ascending column, an empty id.
+- ``check_transcript_gaps``: a transcript line the speech-to-text left garbled
+  ([inaudible], [crosstalk]); nothing is taken from it and nothing is guessed.
+- ``check_date_shift``: an expected date and the actual one a day apart in a source that
+  runs in a zone away from UTC whose sign explains the shift: a date computed in local
+  time instead of UTC, a result that depends on the time zone, not a deadline.
 
 Each returns problem strings for ``Source.problems``. They carry ids, numbers, field
 names, zone names and host names, never other text of the source.
@@ -486,4 +491,89 @@ def check_tables(text: str, raw: str = "", media_type: str = "txt") -> list[str]
             out += check_table_values(rows, f"table {k}" if len(tables) > 1 else "table", "row")
     if len(out) > 10:
         out = out[:10] + [f"table values: {len(out) - 10} more problem(s) not listed"]
+    return out
+
+
+# ---------------------------------------------------------------- free text: transcripts
+
+# Marks a speech-to-text system or a transcriber leaves where the words were not caught.
+_GAP = re.compile(r"[\[(]\s*(inaudible|crosstalk|cross-talk|unintelligible|unclear|indistinct|garbled|"
+                  r"audio cuts out|no audio)\s*(?:[:\-][^\])]{0,20})?[\])]", re.I)
+_SPEAKER = re.compile(r"^\s*(?:\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\]\s*)?([A-Za-z][A-Za-z0-9_]{0,23})\s*:")
+
+
+def check_transcript_gaps(text: str) -> list[str]:
+    """Lines of a transcript the speech-to-text left garbled ([inaudible], [crosstalk]).
+    Desk takes nothing from such a line and does not guess what was said."""
+    out = []
+    for n, line in enumerate((text or "").splitlines(), 1):
+        marks = list(dict.fromkeys(m.group(1).lower() for m in _GAP.finditer(line)))
+        if not marks:
+            continue
+        sp = _SPEAKER.match(line)
+        who = f" ({sp.group(1)})" if sp else ""
+        out.append(f"transcript: line {n}{who} is garbled by speech to text ("
+                   + ", ".join(f"[{m}]" for m in marks)
+                   + "); Desk took nothing from it and did not guess what was said; ask the speaker")
+    return out
+
+
+# ---------------------------------------------------------------- free text: a date shifted by a zone
+
+_ISO_DAY = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
+_WANT = re.compile(r"\b(expected|expecting|wanted|should be)\b", re.I)
+_GOT = re.compile(r"\b(received|actual|got|but was|returned)\b", re.I)
+_RUN_ZONE = re.compile(r"\b(?:TZ|time ?zone|timezone)\s*[=:]\s*\"?([A-Za-z]+(?:/[A-Za-z_]+){1,2}|[A-Z]{2,5})\b", re.I)
+
+
+def _day(line: str, after: int = 0) -> date | None:
+    m = _ISO_DAY.search(line, after)
+    if not m:
+        return None
+    try:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def check_date_shift(text: str) -> list[str]:
+    """An expected date and the actual one a day apart, in a source that runs in a zone
+    away from UTC whose sign explains the shift (ahead of UTC and a day later, or behind
+    and a day earlier): a date computed in local time instead of UTC. It is a result that
+    depends on the time zone, not a deadline."""
+    lines = (text or "").splitlines()
+    zone = None
+    for line in lines:
+        m = _RUN_ZONE.search(line)
+        if m and _zone_offsets(m.group(1)):
+            zone = (m.group(1), _zone_offsets(m.group(1)))
+            break
+    if not zone:
+        return []
+    name, offs = zone
+    out = []
+    for i, line in enumerate(lines):
+        w = _WANT.search(line)
+        if not w:
+            continue
+        want = _day(line, w.end())
+        if not want:
+            continue
+        got_at = None
+        for j in range(i, min(i + 4, len(lines))):
+            g = _GOT.search(lines[j], w.end() if j == i else 0)
+            if g and _day(lines[j], g.end()):
+                got_at = (j, _day(lines[j], g.end()))
+                break
+        if not got_at:
+            continue
+        j, got = got_at
+        shift = (got - want).days
+        if shift not in (1, -1) or not any((o > 0) == (shift > 0) and o != 0 for o in offs):
+            continue
+        way = "later" if shift > 0 else "earlier"
+        out.append(f"date shift: line {i + 1} expects {want.isoformat()}, line {j + 1} gives {got.isoformat()}, "
+                   f"one day {way}, and the source runs in {name[:40]} ({_fmt_offsets(offs)}): the date is "
+                   "computed in local time instead of UTC, a result that depends on the time zone; "
+                   "not a deadline, nothing stored")
     return out

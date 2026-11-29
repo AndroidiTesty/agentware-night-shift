@@ -63,7 +63,7 @@ Past awards are not a model tool: when a TED notice is on the list, code runs th
 | input checks, no flag on benign samples | `checks.py` | `tests/test_checks.py`, `tests/test_benign_inputs.py` |
 | past awards from TED: counts with denominators, recomputed on replay | `awards.py` | `tests/test_awards.py` |
 
-Some input checks (sensor and CSV tables, install scripts, bank-export totals, in `checks.py` and `consistency.py`) exist because the Trap Pack exercises them. They only add a "problem" to the source, which the brief lists (a sum that does not add up also marks a record CHECK BEFORE ACTING); they never block.
+Some input checks (sensor and CSV tables, install scripts, bank-export totals, garbled transcript lines, a date shifted by a day by the time zone, in `checks.py` and `consistency.py`) exist because the Trap Pack exercises them. They only add a "problem" to the source, which the brief lists (a sum that does not add up also marks a record CHECK BEFORE ACTING); they never block.
 
 ## Stack and inputs
 
