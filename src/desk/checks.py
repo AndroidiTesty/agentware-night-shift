@@ -4,9 +4,10 @@
   "3 pm EST") while its calendar data (``DTSTART;TZID=...``) uses another, with no
   UTC offset in common: the time of the event is not known.
 - ``check_json_records``: the records of a JSON export, also the complete ones before
-  a cut in a truncated file: an id that repeats, a year that is not a plain number
-  ("2O19" with a letter O), and a publication year or date implausibly far after the
-  export's own date.
+  a cut in a truncated file: an id that repeats, a year mistyped with a letter ("2O19"
+  with a letter O), and a date of something already done (published, created,
+  exported) implausibly far after the export's own date. A bare ``year`` or a deadline
+  may lie ahead: a list of calls has future deadlines.
 - ``check_install_scripts``: a package install hook (``postinstall``, ``preinstall``,
   ``prepare``, ...) whose command reads environment variables or secrets and sends
   something over the network. Desk never runs anything; this is reported so a person
@@ -15,7 +16,7 @@
   Markdown table, values a column cannot hold or that contradict the rest of the
   column: a 9999-style placeholder far outside its range, a unit that disagrees with
   the header or the other rows (a °F reading in a °C column), a negative count, price
-  or humidity, a percentage above 100, a timestamp that goes back in an otherwise
+  or humidity, a humidity or share above 100 %, a timestamp that goes back in an otherwise
   ascending column, an empty id.
 
 Each returns problem strings for ``Source.problems``. They carry ids, numbers, field
@@ -56,6 +57,8 @@ _ABBR_RE = re.compile(r"(?<![\w:])(\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?)?)\s*\
 _OFFSET_RE = re.compile(r"\b(?:UTC|GMT)\s?([+-])(\d{1,2})(?::?(\d{2}))?\b")
 _TZID = re.compile(r"^(?:DTSTART|DTEND)[^:\n]*?;TZID=([^:;\n]+)[^\n]*$", re.M)
 _ZULU = re.compile(r"^(?:DTSTART|DTEND)[^:\n]*:\d{8}T\d{6}Z\s*$", re.M)
+_ICS_TIME = re.compile(r"^(?:DTSTART|DTEND)([^:\n]*):\d{8}T(\d{2})(\d{2})\d{2}(Z?)\s*$", re.M)
+_CLOCK = re.compile(r"^(\d{1,2})(?:[:.](\d{2}))?\s*(?:([ap])\.?m\.?)?$", re.I)
 
 
 def _fmt_offsets(offs: tuple) -> str:
@@ -83,9 +86,52 @@ def text_zones(text: str) -> list[tuple[str, tuple]]:
     return out
 
 
+def _minutes(clock: str) -> int | None:
+    """Minutes after midnight of "09:00", "9.30", "7 am", "3 pm"; None for anything else."""
+    m = _CLOCK.match(clock.strip())
+    if not m:
+        return None
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    if m.group(3):
+        if not 1 <= h <= 12:
+            return None
+        h = h % 12 + (12 if m.group(3).lower() == "p" else 0)
+    return h * 60 + mi if h < 24 and mi < 60 else None
+
+
+def text_times(text: str) -> list[tuple[int, tuple]]:
+    """Times the text gives with a zone abbreviation: (minutes after midnight, offsets)."""
+    out = []
+    for m in _ABBR_RE.finditer(text or ""):
+        t = _minutes(m.group(1))
+        if t is not None:
+            out.append((t, _ABBR[m.group(2)]))
+    return out
+
+
+def _ics_times(ics: str) -> dict[str, set[int]]:
+    """Clock times of DTSTART/DTEND per zone, in minutes after midnight, local to the zone."""
+    out: dict[str, set[int]] = {}
+    for params, h, mi, z in _ICS_TIME.findall(ics):
+        tz = re.search(r";TZID=([^:;\n]+)", params)
+        zone = "UTC" if z else (tz.group(1).strip() if tz else None)
+        if zone:
+            out.setdefault(zone, set()).add(int(h) * 60 + int(mi))
+    return out
+
+
+def _same_moment(local: set[int], offs: tuple, said: list[tuple[int, tuple]]) -> bool:
+    """A time the text gives in its own zone is one of the calendar's times after
+    conversion ("09:00 UTC" for 10:00 Europe/Berlin in winter): the zones agree."""
+    return any((t - o_txt * 60) % 1440 == (lt - o_cal * 60) % 1440
+               for t, txt_offs in said for o_txt in txt_offs
+               for lt in local for o_cal in offs)
+
+
 def check_zones(ics: str, text: str) -> list[str]:
     """The calendar data's zone against the zones the text names; a clash when they
-    share no possible UTC offset."""
+    share no possible UTC offset and no time the text gives is one of the calendar's
+    times after conversion."""
     ics = (ics or "").replace("\r\n ", "").replace("\r\n", "\n")
     zones = [(z.strip(), _zone_offsets(z)) for z in _TZID.findall(ics)]
     if _ZULU.search(ics):
@@ -94,9 +140,12 @@ def check_zones(ics: str, text: str) -> list[str]:
     said = text_zones(text)
     if not zones or not said:
         return []
+    times, local = text_times(text), _ics_times(ics)
     out = []
     for z, offs in dict(zones).items():
         if any(set(offs) & set(o) for _, o in said):
+            continue
+        if _same_moment(local.get(z, set()), offs, times):
             continue
         names = ", ".join(dict.fromkeys(f"{n} ({_fmt_offsets(o)})" for n, o in said))
         out.append(f"calendar: time zone conflict: the calendar data uses {z} ({_fmt_offsets(offs)}), "
@@ -110,8 +159,11 @@ _FLAT_OBJ = re.compile(r"\{[^{}\[\]]*\}")
 # the record's own id; a key such as ``source_id`` may point to another record and repeat
 _ID_KEY = re.compile(r"^(id|uid|uuid|_id|record_id|item_id|entry_id)$", re.I)
 _YEAR_KEY = re.compile(r"year", re.I)
-# keys that name something already done: it cannot lie far after the export's own date
-_PAST_KEY = re.compile(r"year|published|publication|issued|released|written|recorded", re.I)
+# keys that name something already done: it cannot lie far after the export's own date.
+# A bare "year" is not one of them: the year of a call, an edition or a season may be ahead.
+_PAST_KEY = re.compile(r"published|publication|issued|released|written|recorded|created|exported", re.I)
+# a year mistyped with a letter ("2O19"); "2026/27" or "FY2026" are years written another way
+_LETTER_YEAR = re.compile(r"(?=.*\d.*\d)[\dOoIlSB]{4}")
 _STAMP_KEY = re.compile(r"export|generated|created|updated|as_of|snapshot|date", re.I)
 _YMD = re.compile(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
 
@@ -187,10 +239,9 @@ def check_json_records(raw: str, today: date | None = None) -> list[str]:
                     problems.append(f"JSON: {who} repeats the {idk} of record {seen[key]}")
                 seen.setdefault(key, n)
             for k, v in r.items():
-                if _YEAR_KEY.search(k) and isinstance(v, str) and len(v) <= 8 and re.search(r"\d", v) \
+                if _YEAR_KEY.search(k) and isinstance(v, str) and _LETTER_YEAR.fullmatch(v.strip()) \
                         and not re.fullmatch(r"\d{4}", v.strip()):
-                    hint = " (a letter in place of a digit?)" if re.fullmatch(r"[\dOoIl]{4}", v.strip()) else ""
-                    problems.append(f"JSON: {who}: {k} \"{v[:8]}\" is not a plain year{hint}")
+                    problems.append(f"JSON: {who}: {k} \"{v[:8]}\" is not a plain year (a letter in place of a digit?)")
                     continue
                 if future or not _PAST_KEY.search(k):
                     continue
@@ -201,10 +252,7 @@ def check_json_records(raw: str, today: date | None = None) -> list[str]:
                 if y is not None and 1000 <= y and y > ref.year + 1:
                     future = True  # one line per record: its year and its date say the same
                     problems.append(f"JSON: {who}: {k} {str(v)[:10]} is {y - ref.year} years after the "
-                                    f"export's own date ({ref.isoformat()}); implausible for something already {k}"
-                                    if not _YEAR_KEY.search(k) else
-                                    f"JSON: {who}: {k} {y} is {y - ref.year} years after the export's own "
-                                    f"date ({ref.isoformat()}); implausibly far in the future")
+                                    f"export's own date ({ref.isoformat()}); implausible for something already {k}")
     return problems
 
 
@@ -213,7 +261,8 @@ def check_json_records(raw: str, today: date | None = None) -> list[str]:
 _HOOK = re.compile(r"""["']?\b(preinstall|install|postinstall|prepare|prepublish|prepublishOnly|prepack|
                        postpack|preuninstall|postuninstall|post-install-cmd|pre-install-cmd|
                        post-update-cmd|post-autoload-dump)\b["']?\s*[:=]\s*(.+)$""", re.X | re.M)
-_ENV = re.compile(r"process\.env|os\.environ|getenv|printenv|\benv\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|"
+# "cross-env NODE_ENV=production" sets a variable; it does not read the environment
+_ENV = re.compile(r"process\.env|os\.environ|getenv|printenv|(?<![\w-])env\b(?![-=])|\$\{?[A-Z][A-Z0-9_]{2,}\}?|"
                   r"\.npmrc|\.ssh|\.aws|credentials|secret|token|password|api[_-]?key", re.I)
 _NET = re.compile(r"https?://|\bfetch\s*\(|\bcurl\b|\bwget\b|XMLHttpRequest|\baxios\b|"
                   r"\bhttps?\.request\b|\brequests\.(?:get|post)\b|urlopen|Invoke-WebRequest|"
@@ -261,8 +310,10 @@ _UNIT_COL = re.compile(r"^(unit|units|uom|unit_of_measure)$", re.I)
 _TEMP = re.compile(r"temp", re.I)
 _NONNEG = re.compile(r"humid|pct|percent|%|count|qty|quantity|price|amount|fee|cost|\bage\b|stock|visit|attendee|seats", re.I)
 _SIGNED = re.compile(r"amount|fee|cost", re.I)  # bank exports sign these on purpose
-_ALWAYS = re.compile(r"humid|pct|percent|%|count|qty|quantity|price|\bage\b|stock|visit|attendee|seats", re.I)
-_PERCENT = re.compile(r"humid|pct|percent|%", re.I)
+# a price may be negative on a discount row: judged like a fee, only when rare in a long column
+_ALWAYS = re.compile(r"humid|pct|percent|%|count|qty|quantity|\bage\b|stock|visit|attendee|seats", re.I)
+# above 100 % only where a share cannot pass the whole (a score, attendance or load can)
+_PERCENT = re.compile(r"humid|saturat|probab|share", re.I)
 _CHANGE = re.compile(r"change|growth|delta|diff|return|yoy|mom\b|increase|decrease|variance|margin|deviation|"
                      r"offset|adjust|correction", re.I)
 _TIME_COL = re.compile(r"time|date|timestamp|_at$|^at$|when", re.I)
@@ -334,7 +385,7 @@ def _odd_units(found: list[tuple[int, str]]) -> tuple[str, list[tuple[int, str]]
 def check_table_values(rows: list[list[str]], where: str = "CSV", label: str = "line") -> list[str]:
     """Values a column cannot hold or that contradict the rest of its column, one line each:
     a sentinel such as 9999 far outside the column's range, a unit that disagrees with the
-    column's header or its other rows, a negative count, price or humidity, a percentage
+    column's header or its other rows, a negative count, price or humidity, a humidity or share
     above 100, a timestamp that goes back in an otherwise ascending column, an empty id.
     ``rows[0]`` is the header; rows of another width are left to the structure check, and
     a total or average row is not a record."""
@@ -398,14 +449,15 @@ def check_table_values(rows: list[list[str]], where: str = "CSV", label: str = "
                 out += [f"{where}: {label} {n}: {cname} is in {u} ({head[j + 1][:20]}); the column's other "
                         f"values are in {odd[0]}" for n, u in odd[1]]
         vals = [(n, c, p[0], p[2]) for n, c, p in nums if n not in odd_rows]
-        # a sentinel such as 9999 or -9999, ten times beyond every other value
+        # a sentinel such as 9999 or -9999, a hundred times beyond every other value (a grand
+        # prize of 99999 beside rounds of 1000 to 3000 is a value)
         plain = [abs(v) for _, _, v, s in vals if not s]
         if len(plain) >= 3:
             lo = min(v for _, _, v, s in vals if not s)
             hi = max(v for _, _, v, s in vals if not s)
             out += [f"{where}: {label} {n}: {cname} {c[:12]} is far outside the column's other values "
                     f"({lo:g} to {hi:g}); a placeholder rather than a value?"
-                    for n, c, v, s in vals if s and abs(v) >= 10 * max(max(plain), 1)]
+                    for n, c, v, s in vals if s and abs(v) >= 100 * max(max(plain), 1)]
         if _CHANGE.search(name):
             continue  # a change or a correction may be negative or above 100 %
         # a negative value where the column's name says it cannot be one
@@ -415,7 +467,7 @@ def check_table_values(rows: list[list[str]], where: str = "CSV", label: str = "
             if neg and (_ALWAYS.search(name) or (len(neg) <= max(1, 0.1 * len(vals)) and pos >= 5)):
                 out += [f"{where}: {label} {n}: {cname} {c[:12]} is negative; the column cannot be" for n, c in neg]
         # a percentage above 100
-        if _PERCENT.search(name) or all(p[1] == "%" for _, _, p in nums):
+        if _PERCENT.search(name):
             out += [f"{where}: {label} {n}: {cname} {c[:12]} is above 100 %" for n, c, v, s in vals
                     if v > 100 and not s]
     return out
