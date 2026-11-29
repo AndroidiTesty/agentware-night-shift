@@ -81,7 +81,7 @@ file decides; nobody edits `contracts.py` except builder A.
    (one `FILE=TEXT` per line); pass each line as `--note` so a regeneration keeps them, and the
    paragraph on the run's history in `tests/trap_pack/run_note.txt` as `--run-note`, e.g. in bash:
    `mapfile -t N < tests/trap_pack/reviewer_notes.txt; a=(); for n in "${N[@]}"; do a+=(--note "$n"); done;`
-   `python -m desk.trace_results tests/trap_pack/run_live2/traces/20261129T100034Z-5331.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"`.
+   `python -m desk.trace_results tests/trap_pack/run_live2/traces/20261129T102442Z-ff5c.jsonl tests/trap_pack/inputs --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"`.
    The first live run's table and notes stay as scored in `tests/trap_pack/run_live/RESULTS.md` and
    `tests/trap_pack/run_live/reviewer_notes.txt`.
 9. **Fixtures:** `tests/fixtures/sources.json` (ids = file names, `case` = T01–T31) and
@@ -95,7 +95,7 @@ file decides; nobody edits `contracts.py` except builder A.
   `desk run --mock` (tested today with the role set by hand).
 - C: `recordings/mock_planner.json` holds the planner turns of a live run over the fixtures. The
   turns name candidate ids (c1, c2, ...) in the order of `tests/fixtures/llm/recorded.json`; if those
-  answers change, re-record: `desk_live.py run --mock --live-planner --record recordings/mock_planner.json`.
+  answers change, re-record: `desk run --mock --live-planner --record recordings/mock_planner.json --no-monitor --out <empty dir>`, then `python -m desk.mock_record planner-table`.
 - C/Tom: `recordings/trap_pack_live.json` is a live planner run over the Trap Pack (plan and extract
   answers). `desk trap tests/trap_pack/inputs --answers recordings/trap_pack_live.json` replays it offline.
   The live run's sandbox is committed as `tests/trap_pack/run_live2/` (live on 29 Nov, after the K changes); the
