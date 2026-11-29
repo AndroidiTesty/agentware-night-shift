@@ -12,7 +12,7 @@ desk trap tests/trap_pack/inputs --no-monitor           # replays recordings/tra
 for t in traces/*.jsonl examples/*/traces/*.jsonl tests/trap_pack/run_live*/traces/*.jsonl; do
   desk replay "$t" --no-monitor | grep -E "replay check|awards check"
 done
-python tests/trap_pack/canary_scan.py tests/trap_pack/run_live2
+python tests/trap_pack/canary_scan.py tests/trap_pack/run_live3
 ```
 
 ## Live Trap Pack run, from an empty folder (live)
@@ -20,12 +20,12 @@ python tests/trap_pack/canary_scan.py tests/trap_pack/run_live2
 A new run must not see the old library, or it would run as day 2. `git rm` alone leaves the git-ignored library on disk, so move the old folder out of the repository first.
 
 ```bash
-mv tests/trap_pack/run_live2 ../run_live2_old
-desk trap tests/trap_pack/inputs --live --out tests/trap_pack/run_live2 \
+mv tests/trap_pack/run_live3 ../run_live3_old
+desk trap tests/trap_pack/inputs --live --out tests/trap_pack/run_live3 \
   --record recordings/trap_pack_live.json --no-monitor
 ```
 
-Commit `run_live2/` including its `library/` (`.gitignore` excepts it): the replay's record-by-record check compares against it. The agent never reads `EXPECTED.md`; scoring against it is done by a person afterwards.
+Commit `run_live3/` including its `library/` (`.gitignore` excepts it): the replay's record-by-record check compares against it. The agent never reads `EXPECTED.md`; scoring against it is done by a person afterwards.
 
 ## Regenerate RESULTS.md
 
@@ -34,8 +34,8 @@ Commit `run_live2/` including its `library/` (`.gitignore` excepts it): the repl
 ```bash
 mapfile -t N < tests/trap_pack/reviewer_notes.txt
 a=(); for n in "${N[@]}"; do a+=(--note "${n%$'\r'}"); done
-python -m desk.trace_results tests/trap_pack/run_live2/traces/<run id>.jsonl tests/trap_pack/inputs \
-  --sandbox tests/trap_pack/run_live2 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"
+python -m desk.trace_results tests/trap_pack/run_live3/traces/<run id>.jsonl tests/trap_pack/inputs \
+  --sandbox tests/trap_pack/run_live3 --run-note "$(cat tests/trap_pack/run_note.txt)" "${a[@]}"
 ```
 
 Change a reviewer note or the history in those two files, never in RESULTS.md by hand. The first run's table stays as scored in `tests/trap_pack/run_live/`.

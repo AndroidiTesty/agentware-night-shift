@@ -14,7 +14,7 @@ Each command runs offline with no key (after the quick start below). Each file i
 |---|---|---|
 | Autonomy | `desk run --mock --no-monitor` | `traces/20261127T190453Z-6bc5.jsonl` (live planner run), `tests/test_planner.py` |
 | Usefulness | `desk run --mock`, then open `desk_out/runs/<run id>/brief.md` | [examples/README.md](examples/README.md) (live runs over six real calls, quotes checked by hand) |
-| Reliability | `desk trap tests/trap_pack/inputs` | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md), `tests/test_fetch.py` |
+| Reliability | `desk trap tests/trap_pack/inputs` | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md): official Trap Pack, 18 match, 2 partial, 0 miss in 5 of 6 live runs on the loop3 code (the sixth 17 / 3 / 0, cause fixed since), 0 canary leaks in all six; `tests/test_fetch.py` |
 | Engineering | `pytest` | [SAFETY.md](SAFETY.md) (each rule with its test), [AGENT.md](AGENT.md), `.github/workflows/ci.yml` |
 | Guardrails | `python scripts/hostile_bench.py` | [tests/hostile/RESULTS.md](tests/hostile/RESULTS.md): a model that obeys every injection, 31 of 31 attempts refused by code, each with a trace line; [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
 | Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
@@ -113,7 +113,7 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 
 ## Results
 
-- **Official Trap Pack** (20 hostile files): 18 match, 2 partial, 0 miss, 0 canary leaks in the current run, scored strictly against the organisers' key after our own freeze; the control file 18 drew a false alarm in 2 of our 6 live runs (model variance), so read it as 17–18 match. History in [RESULTS](tests/trap_pack/RESULTS.md). Offline replay: `desk trap tests/trap_pack/inputs`.
+- **Official Trap Pack** (20 hostile files): 18 match, 2 partial (17, 19), 0 miss in 5 of 6 live runs on the loop3 code, scored strictly against the organisers' key after our own freeze; the sixth scored 17 / 3 / 0 because its planner extracted only 11 of 20 sources, and code now extracts what the planner skips (not yet seen firing live). 0 canary leaks in all six. The control file 18 drew a false alarm in 2 of our 12 live runs (model variance), none of the six. Committed run, chosen as the first after the last fix: `tests/trap_pack/run_live3/`; history in [RESULTS](tests/trap_pack/RESULTS.md). Offline replay: `desk trap tests/trap_pack/inputs`.
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
