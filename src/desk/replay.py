@@ -309,6 +309,17 @@ def awards_check(events: list[TraceEvent]) -> tuple[bool, list[str]]:
     return not bad, [head] + [f"  mismatch: seq {e.seq} ({e.data.get('source_id', '')})" for e in bad]
 
 
+def chain_check(trace_path: str | Path) -> tuple[bool, list[str]]:
+    """The hash-chain verdict (``desk verify-trace``) as a replay line.
+    No line for an older trace without a chain, so its replay output is unchanged."""
+    from .trace import verify_chain
+
+    rep = verify_chain(trace_path)
+    if not rep.chained:
+        return True, []
+    return rep.ok, [f"chain check: {rep.verdict}"]
+
+
 # ------------------------------------------------------------ CLI
 
 
@@ -344,9 +355,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {v.record_id} v{v.version} · {v.status} · {v.value!s} · \"{te.excerpt(v.quote, 70)}\"")
     ok, lines = replay_check(report)
     a_ok, a_lines = awards_check(read_trace(path))
-    for line in lines + a_lines:
+    c_ok, c_lines = chain_check(path)
+    for line in lines + a_lines + c_lines:
         print(line)
-    return 0 if ok and a_ok else 1
+    return 0 if ok and a_ok and c_ok else 1
 
 
 if __name__ == "__main__":
