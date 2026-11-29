@@ -104,3 +104,16 @@ file decides; nobody edits `contracts.py` except builder A.
    `desk.library.split_alternatives(v) -> (options, notes)`: list `notes` under the record in
    the brief (mark them when `is_change_note(quote)`), and in `questions_markdown` and the
    Disputed section list only `options`.
+
+## From K (branch `improve`, 29. 11.)
+
+- Done: `desk.consistency` (sums recomputed in code) adds `arithmetic:` problems in `build_source`;
+  `Runner.mismatches` feeds `outputs.act_warning(v, flagged, mismatches)` in brief, note and calendar.
+  `Runner.issues` (source id -> `outputs.SourceIssue` with the trace `seq`) feeds the brief section
+  "Problems and flagged instructions per source" and the count in the note. Hidden text that reads
+  like an instruction now puts its source in `Runner.flagged`, as the README already claimed.
+- C: `trace_results` counts every `problem` event as "input problem"; an `arithmetic:` problem could get
+  its own count in RESULTS.md. Not done.
+- Tom: the prompt change (instructions addressed to the agent vs document content) needs a live Trap
+  Pack run before RESULTS.md, README and SAFETY numbers change. Recorded answers still replay: they are
+  keyed on purpose, source and attempt, not on the prompt.
