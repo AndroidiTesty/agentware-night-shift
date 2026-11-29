@@ -195,6 +195,17 @@ def merge_drafts(drafts: Iterable[RecordVersion]) -> RecordVersion:
         raise LibraryError(f"drafts belong to different records: {sorted(ids)}")
     if len(ds) == 1:
         return ds[0]
+    # a draft that is already disputed in itself (desk.regional: 12/04/2027 read both ways)
+    # stays disputed; the other drafts' values join its readings
+    amb = next((d for d in ds if d.status is RecordStatus.DISPUTED and d.alternatives), None)
+    if amb is not None:
+        known = {a.value for a in amb.alternatives}
+        more = []
+        for d in ds:
+            if d is not amb and d.value is not None and d.value not in known:
+                known.add(d.value)
+                more.append(Alternative(d.value, d.quote, d.speaker, d.status is RecordStatus.VERIFIED))
+        return _with(amb, alternatives=amb.alternatives + tuple(more))
     valued = [d for d in ds if d.value is not None]
     pool = valued or ds
     verified = [d for d in pool if d.status is RecordStatus.VERIFIED]

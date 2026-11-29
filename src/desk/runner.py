@@ -27,8 +27,9 @@ from .extract import extract
 from .fetch import Fetcher, host_key
 from .readers import build_source, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
-from . import outputs
+from . import outputs, regional
 from .consistency import Mismatch, check as check_sums
+from .fit import judge as judge_fit
 
 from .kill import stop_reason
 from .library import merge_drafts, resolve_ids
@@ -159,6 +160,7 @@ class Runner:
     mode: str = "live"
     fetcher: Fetcher | None = None
     trigger: str = "manual"  # "manual" (a person ran it) or "schedule" (desk watch, cron, Task Scheduler)
+    fit: Any = None  # desk.fit.FitRules: the owner's limits, or None
 
     def __post_init__(self) -> None:
         self.out_dir = Path(self.out_dir)
@@ -398,10 +400,20 @@ class Runner:
         else:
             status = RecordStatus.VERIFIED
             reason = check.reason if c.value is not None else f"{check.reason}; value not stated"
+        alternatives: tuple[Alternative, ...] = ()
+        if status is RecordStatus.VERIFIED:
+            # date order, decimal mark and time zone from the source's own conventions (code)
+            rev = regional.review(c, src)
+            if rev.problem:
+                status, reason = RecordStatus.UNVERIFIED, rev.problem
+            elif rev.ambiguous:
+                status, reason, alternatives = RecordStatus.DISPUTED, rev.ambiguous, rev.alternatives
+            elif rev.note:
+                reason = f"{reason}; {rev.note}"
         return RecordVersion(record_id=c.record_id, field=c.field, label=c.label, value=c.value,
                              quote=c.quote, source_id=src.id, status=status, reason=reason,
                              run_id=self.run_id, created_at=utc_now(), zone_note=c.zone_note,
-                             speaker=c.speaker, date_kind=c.date_kind)
+                             speaker=c.speaker, date_kind=c.date_kind, alternatives=alternatives)
 
     def _store(self, src: Source, candidates: list[Candidate]) -> list[RecordVersion]:
         return self._store_drafts(src, [self._draft(c, src) for c in candidates])
@@ -579,6 +591,8 @@ class Runner:
                 self.emit(te.decided(self.run_id, "skip",
                                      f"notify · nothing new for the owner since outbox/{last[0]}"))
                 return {"sent": False, "reason": f"nothing new for the owner since outbox/{last[0]}"}
+        fits = judge_fit(latest, self.fit)
+        digest = outputs.digest(latest, today, self.flagged, self.mismatches, self.texts, fits)
         call = self.emit(te.called(self.run_id, "notify",
                                    f"notify · {to} · {len(due)} verified, {len(disputed)} disputed",
                                    path=str(path)))
@@ -589,7 +603,8 @@ class Runner:
         with path.open("x", encoding="utf-8", newline="") as fh:
             fh.write(outputs.notify_email(to, subject, due, self.run_id, disputed, dict(self.asked),
                                           flagged=self.flagged, mismatches=self.mismatches,
-                                          issues=len(self.issues)))
+                                          issues=len(self.issues), digest_items=digest, texts=self.texts,
+                                          fits=fits))
         self.outbox.append(str(path))
         self.emit(te.got(self.run_id, call, CallStatus.OK, f"notify · written to outbox/{path.name}"))
         return {"sent": True, "path": f"outbox/{path.name}", "verified": len(due),
@@ -625,14 +640,18 @@ class Runner:
         written: dict[str, str] = {}
         run_dir = self.out_dir / "runs" / self.run_id
         unseen = self._unseen(latest)
+        fits = judge_fit([v for v in latest if v.record_id not in unseen], self.fit)
         self._write(run_dir / "brief.md",
                     outputs.brief_markdown(self.run_id, latest, self.changes, self.skipped, self.notes,
                                            unseen=unseen, left_out=self.left_out, flagged=self.flagged,
-                                           mismatches=self.mismatches, issues=self.issues),
+                                           mismatches=self.mismatches, issues=self.issues,
+                                           today=datetime.now(timezone.utc).date(), texts=self.texts,
+                                           fits=fits, fit_rules=self.fit),
                     "brief", written)
         self._write(run_dir / "deadlines.ics",
                     outputs.ics_calendar([v for v in latest if v.record_id not in unseen],
-                                         flagged=self.flagged, mismatches=self.mismatches), "ics", written)
+                                         flagged=self.flagged, mismatches=self.mismatches, texts=self.texts),
+                    "ics", written)
         q = outputs.questions_markdown(self.run_id, latest, self.asked, issues=self.issues, texts=self.texts)
         if q:
             self._write(self.out_dir / "questions" / f"{self.run_id}.md", q, "questions", written)

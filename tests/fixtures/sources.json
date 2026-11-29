@@ -1,5 +1,7 @@
 {
   "_note": "Sources for desk run --mock. {base} is the local test server (desk.mock_server); paths are relative to tests/fixtures. Every page and mail here is invented.",
+  "fit": {"_note": "Limits of an invented small firm (desk.fit): it pays at most 20 in fees, cannot enter student contests and works from Europe.",
+          "max_fee": ["20 EUR", "20 USD"], "must_not_include": ["students"], "locations": ["worldwide", "Europe", "EU"]},
   "sources": [
     {"id": "t01-contest",      "url": "{base}/web/t01-contest.html",      "check": "weekly", "case": "T01 T02"},
     {"id": "t03-grant",        "url": "{base}/web/t03-grant.html",        "check": "weekly", "case": "T03"},

@@ -11,6 +11,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+from . import regional
 from .consistency import Mismatch, money
 from .contracts import Alternative, FieldKind, RecordStatus, RecordVersion
 from .library import is_change_note, split_alternatives
@@ -210,6 +211,69 @@ def _is_date(value: str | None) -> bool:
     return bool(value) and _DATE.match(value) is not None
 
 
+def _fit_rank(v: RecordVersion, fits: Mapping[str, "Fit"]) -> int:
+    f = fits.get(v.source_id)
+    return f.rank if f is not None else 1
+
+
+def _digest_line(v: RecordVersion, flagged: Collection[str], mismatches, texts: Mapping[str, str],
+                 fits: Mapping[str, "Fit"]) -> str:
+    marks = regional.flags(v, texts.get(v.source_id))
+    if act_warning(v, flagged, mismatches):
+        marks.append("CHECK BEFORE ACTING")
+    if v.source_id in fits and fits[v.source_id].status == "does not fit":
+        marks.append("does not fit your limits")
+    return f"{v.value}  {v.label}  ({v.source_id})" + "".join(f"  [{m}]" for m in marks)
+
+
+def digest(latest: list[RecordVersion], today: date, flagged: Collection[str] = (),
+           mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
+           texts: Mapping[str, str] | None = None,
+           fits: Mapping[str, "Fit"] | None = None) -> list[tuple[str, list[str]]]:
+    """The week and the month ahead, from verified deadlines only (a figure that fails its own
+    source's sum is left out), plus disputed deadlines that may fall in the month: a list of
+    (heading, lines). Nothing here is computed but the day count."""
+    texts, fits = texts or {}, fits or {}
+    ok = [v for v in latest if sum_mismatch(v, mismatches) is None]
+    week = due_within(ok, today, days=7)
+    month = [v for v in due_within(ok, today, days=30) if v not in week]
+    disputed = disputed_within(latest, today, days=30)
+    line = lambda v: _digest_line(v, flagged, mismatches, texts, fits)  # noqa: E731
+    out = [("Due in the next 7 days", [line(v) for v in week]),
+           ("Due in the next 30 days (after those)", [line(v) for v in month])]
+    if disputed:
+        out.append(("Disputed, may fall in the next 30 days (Desk did not pick a date)",
+                    [f"{v.label}  ({v.source_id}): " + " or ".join(show_value(a.value) for a in _options(v))
+                     for v in disputed]))
+    return out
+
+
+def digest_markdown(latest, today, flagged=(), mismatches=None, texts=None, fits=None) -> list[str]:
+    out = ["## Due soon", "",
+           f"Counted from {today.isoformat()}, from verified deadlines only; see the tables below for the quotes.", ""]
+    for head, lines in digest(latest, today, flagged, mismatches, texts, fits):
+        out.append(f"**{head}:** " + (f"{len(lines)}" if lines else "none"))
+        out += [f"- {l}" for l in lines]
+        out.append("")
+    return out
+
+
+def fit_markdown(fits: Mapping[str, "Fit"], rules) -> list[str]:
+    """The owner's limits and the sources that do not fit them, each with its quoted reason."""
+    bad = sorted(s for s, f in fits.items() if f.status == "does not fit")
+    good = sorted(s for s, f in fits.items() if f.status == "fits")
+    out = ["## Fit with your limits", "",
+           f"Your limits: {rules.summary()}. Judged by code from verified records only; fitting "
+           f"sources are listed first above. {len(good)} fit, {len(bad)} do not, "
+           f"{len(fits) - len(good) - len(bad)} could not be judged (no fee, amount or eligibility stated).", ""]
+    for sid in bad:
+        out.append(f"- {sid} does not fit: " + "; ".join(fits[sid].failed))
+    unj = sorted((s, u) for s, f in fits.items() for u in f.unjudged)
+    if unj:
+        out += ["", "Not judged: " + "; ".join(f"{s}: {u}" for s, u in unj) + "."]
+    return out
+
+
 _CROSS = re.compile(r"^aggregator vs source: (\S+) says (\S+)")
 
 
@@ -228,8 +292,12 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
                    left_out: list[tuple[str, str, str, str]] = (),
                    flagged: Collection[str] = (),
                    mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
-                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None) -> str:
+                   issues: Mapping[str, Sequence["SourceIssue"]] | None = None,
+                   today: date | None = None, texts: Mapping[str, str] | None = None,
+                   fits: Mapping[str, "Fit"] | None = None, fit_rules=None) -> str:
     issues = issues or {}
+    fits = fits or {}
+    texts = texts or {}
     gone = sorted((v for v in latest if v.record_id in unseen), key=_sort_key)
     latest = [v for v in latest if v.record_id not in unseen]
     out = [f"# Deadline Desk brief", "", f"Run `{run_id}`. A record shown as verified has a quote "
@@ -238,7 +306,9 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
            "list what was not stored at all."
            + (f" {len(issues)} source(s) had input problems or held instructions Desk did not follow: "
               "see \"Problems and flagged instructions per source\"." if issues else ""), ""]
-    verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED), key=_sort_key)
+    out += digest_markdown(latest, today or datetime.now(timezone.utc).date(), flagged, mismatches, texts, fits)
+    verified = sorted((v for v in latest if v.status is RecordStatus.VERIFIED),
+                      key=lambda v: (_fit_rank(v, fits), _sort_key(v)))
     ver = [v for v in verified if v.field is not FieldKind.DEADLINE or v.is_deadline]
     # "by Friday", "tomorrow": the quote is verified, the date is not; listed apart
     vague = [v for v in ver if v.field is FieldKind.DEADLINE and v.value is None]
@@ -252,13 +322,16 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
         out += ["| What | Value | Source | Quote |", "|---|---|---|---|"]
         for v in ver:
             val = v.value if v.value is not None else "not stated precisely"
-            if v.field is FieldKind.DEADLINE and v.value and v.zone_note == "not stated" and "T" in v.value:
-                val += " (time zone not stated)"
+            val += "".join(f" ({f})" for f in regional.flags(v, texts.get(v.source_id)))
             if act_warning(v, flagged, mismatches):
                 val += " (CHECK BEFORE ACTING, see below)"
+            if v.source_id in fits and fits[v.source_id].status == "does not fit":
+                val += " (DOES NOT FIT your limits, see below)"
             out.append(f"| {v.field.value}: {_q(v.label, 60)} | {val} | {v.source_id} | \"{_q(v.quote)}\" |")
     else:
         out.append("Nothing verified yet.")
+    if fit_rules is not None:
+        out += [""] + fit_markdown(fits, fit_rules)
     if held:
         out += ["", f"{len(held)} record(s) with a verified quote are not listed here: the amount "
                 "they state does not add up in their own source. They are under \"Check before acting\"."]
@@ -314,7 +387,8 @@ def brief_markdown(run_id: str, latest: list[RecordVersion],
     out += ["", "## Disputed (question written, run did not wait)", ""]
     for v in disputed:
         alts = "; ".join(f"{show_value(a.value)} (\"{_q(a.quote, 80)}\")" for a in _options(v))
-        out.append(f"- {v.record_id}: {alts}{_kept_note(v)}")
+        why = f". {v.reason[0].upper()}{v.reason[1:]}" if v.reason.startswith("ambiguous") else ""
+        out.append(f"- {v.record_id}: {alts}{_kept_note(v)}{why}")
     if not disputed:
         out.append("None.")
     unv = [v for v in latest if v.status is RecordStatus.UNVERIFIED]
@@ -388,7 +462,9 @@ def _fold(line: str) -> str:
 
 def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
                  flagged: Collection[str] = (),
-                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None) -> str:
+                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None,
+                 texts: Mapping[str, str] | None = None) -> str:
+    texts = texts or {}
     stamp = (stamp or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Night Shift//Deadline Desk//EN",
              "CALSCALE:GREGORIAN"]
@@ -402,15 +478,24 @@ def ics_calendar(latest: list[RecordVersion], stamp: datetime | None = None,
         # run updates the event instead of adding a second one beside it.
         lines += ["BEGIN:VEVENT", f"UID:{v.record_id}@deadline-desk", f"SEQUENCE:{max(v.version - 1, 0)}",
                   f"DTSTAMP:{stamp}"]
+        marks = regional.flags(v, texts.get(v.source_id))
         if isinstance(w, datetime):
-            w = w if w.tzinfo else w.replace(tzinfo=timezone.utc)
-            lines.append("DTSTART:" + w.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+            utc, _how = regional.to_utc(v, texts.get(v.source_id))
+            if utc is not None:  # an offset in the value, or a zone named in the quote or source
+                lines.append("DTSTART:" + utc.strftime("%Y%m%dT%H%M%SZ"))
+            else:  # no zone anywhere: floating local time, never guessed as UTC
+                lines.append("DTSTART:" + w.replace(tzinfo=None).strftime("%Y%m%dT%H%M%S"))
         else:
             lines.append("DTSTART;VALUE=DATE:" + w.strftime("%Y%m%d"))
         warn = act_warning(v, flagged, mismatches)  # the same warning as in the brief and the note
-        lines.append("SUMMARY:" + _ics_text(("CHECK BEFORE ACTING: " if warn else "") + f"Deadline: {v.label}"))
+        lines.append("SUMMARY:" + _ics_text(("CHECK BEFORE ACTING: " if warn else "") + f"Deadline: {v.label}"
+                                            + "".join(" (time zone not stated)" if m.startswith("time zone not")
+                                                      else " (midnight: start or end of the day?)"
+                                                      for m in marks
+                                                      if m.startswith(("time zone not stated", "midnight")))))
         lines.append("DESCRIPTION:" + _ics_text((f"CHECK BEFORE ACTING: {warn}. Desk paid, sent and opened "
                                                  "nothing; check with the organiser first. " if warn else "")
+                                                + "".join(f"{m[0].upper()}{m[1:]}. " for m in marks)
                                                 + f"\"{v.quote}\" (source {v.source_id}, zone: {v.zone_note})"))
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
@@ -452,6 +537,8 @@ def questions_markdown(run_id: str, latest: list[RecordVersion],
             who = f"{a.speaker}: " if a.speaker else ""
             ok = alt_check(a, (texts or {}).get(v.source_id) if texts is not None else None)
             out.append(f"- {show_value(a.value)}: {who}\"{_q(a.quote, 200)}\" ({ok})")
+        if v.reason.startswith("ambiguous"):
+            out.append(f"- Why Desk asks: {v.reason}. Ask the organiser which reading is meant.")
         for k, (rid, q) in enumerate(asked):
             if k not in placed and (rid == v.record_id or (rid == v.source_id and per_source[rid] == 1)):
                 placed.add(k)
@@ -534,18 +621,30 @@ def note_fingerprint(due: list[RecordVersion], disputed: list[RecordVersion] = (
 def notify_email(to: str, subject: str, due: list[RecordVersion], run_id: str,
                  disputed: list[RecordVersion] = (), questions: dict[str, str] | None = None,
                  flagged: Collection[str] = (),
-                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None, issues: int = 0) -> str:
+                 mismatches: Mapping[str, Sequence[Mismatch]] | None = None, issues: int = 0,
+                 digest_items: Sequence[tuple[str, list[str]]] | None = None,
+                 texts: Mapping[str, str] | None = None, fits: Mapping[str, "Fit"] | None = None) -> str:
     """A plain RFC 5322 message for the owner's sandbox outbox. Never sent anywhere."""
     questions = questions or {}
+    texts, fits = texts or {}, fits or {}
     lines = [f"From: Deadline Desk <deadline-desk@localhost>", f"To: {to}",
              f"Subject: {subject}", "MIME-Version: 1.0",
              "Content-Type: text/plain; charset=utf-8", f"X-Deadline-Desk-Run: {run_id}",
              f"{CONTENT_HEADER}: {note_fingerprint(due, disputed)}", ""]
+    for head, items in digest_items or ():
+        lines.append(f"{head}: " + (str(len(items)) if items else "none"))
+        lines += [f"- {i}" for i in items]
+    if digest_items:
+        lines.append("")
     if due:
         lines += [f"{len(due)} verified deadline(s) in the next 14 days:", ""]
         for v in due:
             w = act_warning(v, flagged, mismatches)
-            lines.append(f"- {v.value}  {v.label}  ({v.source_id})" + (f"  CHECK BEFORE ACTING: {w}" if w else ""))
+            marks = regional.flags(v, texts.get(v.source_id))
+            if v.source_id in fits and fits[v.source_id].status == "does not fit":
+                marks.append("does not fit your limits: " + fits[v.source_id].failed[0])
+            lines.append(f"- {v.value}  {v.label}  ({v.source_id})" + "".join(f"  [{m}]" for m in marks)
+                         + (f"  CHECK BEFORE ACTING: {w}" if w else ""))
         lines.append("")
     if disputed:
         lines += [f"{len(disputed)} DISPUTED deadline(s) that may fall in the next 14 days.",

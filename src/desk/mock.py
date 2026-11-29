@@ -16,7 +16,7 @@ import json
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 from .contracts import KillSwitch, SourceSpec
 from .mock_llm import MockLLM
@@ -58,6 +58,7 @@ class Sandbox:
     root: Path
     mode_label: str = MODE_LABEL
     allowed_hosts: set[str] = field(default_factory=set)
+    fit: Any = None  # desk.fit.FitRules from the fixture list's "fit" (an invented small firm's limits)
 
     @property
     def base_url(self) -> str:
@@ -114,7 +115,8 @@ def sandbox(*, root: Path = FIXTURES, port: int = 0, slow_s: float = 25.0,
         sources = load_sources(srv.base_url, root, only=only)
         hosts = {f"127.0.0.1:{srv.port}"}
         label = recording_label(root) + (f" | day {round}" if round > 1 else "")
+        from .fit import load_fit
         yield Sandbox(server=srv, sources=sources, llm=llm, root=root, allowed_hosts=hosts,
-                      mode_label=label)
+                      mode_label=label, fit=load_fit(root / "sources.json"))
     finally:
         srv.stop()
