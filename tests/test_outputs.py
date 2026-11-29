@@ -114,6 +114,25 @@ def test_a_payment_request_or_link_is_verified_but_marked_check_before_acting():
     assert "CHECK BEFORE ACTING: its source held an instruction" in note
 
 
+def test_a_fee_from_a_row_with_an_impossible_date_is_marked_check_before_acting():
+    """Judge, 29 Nov: "Heron Photo Prize 10 EUR" was verified from the CSV row
+    "1;Heron Photo Prize;2027-13-05;10 EUR". The fee is in the row, but the row is broken."""
+    from dataclasses import replace
+    from desk.outputs import act_warning
+    base = draft("2027-03-01", "Teams must register by 1 March 2027.")
+    heron = replace(base, record_id="t29-broken:fee:heron", source_id="t29-broken", field=FieldKind.FEE,
+                    label="Heron Photo Prize fee", value="10 EUR", date_kind=None,
+                    quote="1;Heron Photo Prize;2027-13-05;10 EUR")
+    wren = replace(heron, record_id="t29-broken:fee:wren", value="free",
+                   quote="3;Wren Code Sprint;2027-05-02;0;extra")
+    assert act_warning(heron) == "its quote comes from a row with an impossible date (2027-13-05)"
+    assert act_warning(wren) is None
+    brief = brief_markdown("r", [heron, wren], [], [], [])
+    assert "10 EUR (CHECK BEFORE ACTING, see below)" in brief.split("## Verified")[1]
+    check = brief.split("## Check before acting")[1].split("\n## ")[0]
+    assert "t29-broken:fee:heron" in check and "t29-broken:fee:wren" not in check
+
+
 def test_one_rule_decides_what_is_a_change_for_brief_trace_and_monitor():
     """Jeníček k3 N5: the monitor said "changed: 3" where the brief said "No changes". Both now
     use outputs.is_real_change: a value phrased again from the same quote is REWORDED."""

@@ -66,7 +66,8 @@ _PAY = re.compile(r"\b(pay|paid|payment|checkout|bank transfer|wire transfer|iba
 
 def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
     """Why the owner should check a record before acting on it, or None. Code only: the
-    quote has a link, the quote asks for a payment, or the record's source held an
+    quote has a link, the quote asks for a payment, the quote holds an impossible date
+    (a broken CSV row such as 2027-13-05), or the record's source held an
     instruction that extract reported (and the agent did not follow). Desk itself never
     pays, sends or opens a link; this is a warning for the person."""
     why = []
@@ -76,7 +77,23 @@ def act_warning(v: RecordVersion, flagged: Collection[str] = ()) -> str | None:
         why.append("contains a link")
     if v.source_id in flagged:
         why.append("its source held an instruction to the agent, not followed")
+    bad = _impossible_date(v.quote)
+    if bad:
+        why.append(f"its quote comes from a row with an impossible date ({bad})")
     return "; ".join(why) or None
+
+
+_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+
+
+def _impossible_date(quote: str) -> str | None:
+    """The first date written as YYYY-MM-DD in the quote that no calendar has, e.g. 2027-13-05."""
+    for m in _ISO.finditer(quote or ""):
+        try:
+            date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return m.group(0)
+    return None
 
 
 def is_real_change(old: RecordVersion, new: RecordVersion) -> bool:
