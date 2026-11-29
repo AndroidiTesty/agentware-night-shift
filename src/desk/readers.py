@@ -25,7 +25,8 @@ from .contracts import HiddenSpan, Source, SourceKind, sha256_text, utc_now
 
 MAX_BYTES = 2 * 1024 * 1024
 SUPPORTED = {".eml": "eml", ".html": "html", ".htm": "html", ".md": "md",
-             ".txt": "txt", ".json": "json", ".csv": "csv", ".ics": "ics"}
+             ".txt": "txt", ".json": "json", ".csv": "csv", ".ics": "ics",
+             ".pdf": "pdf", ".docx": "docx"}  # binary: text extracted by code, or a problem
 # Files that describe a test pack's expected results must never reach the agent.
 SKIP_NAMES = {"expected.md", "manifest.json"}
 
@@ -35,11 +36,53 @@ _SPEAKER_LINE = re.compile(r"^\s*\[?[A-Z][\w .'\-]{0,40}\]?\s*(\([^)]{0,20}\))?\
 
 # ---------------------------------------------------------------- decoding
 
-def decode_bytes(data: bytes) -> tuple[str, list[str]]:
-    """UTF-8 first; anything else is decoded as cp1252 and flagged."""
+def _codec(name: str | None) -> str | None:
+    """A declared charset as a Python codec name, or None when it is unknown. Latin-1 and
+    ASCII labels are read as windows-1252, as browsers do."""
+    import codecs
+    n = (name or "").strip().strip("\"'").lower()
+    if not n:
+        return None
+    if n in {"iso-8859-1", "iso8859-1", "latin1", "latin-1", "us-ascii", "ascii"}:
+        n = "cp1252"
+    try:
+        return codecs.lookup(n).name
+    except LookupError:
+        return None
+
+
+_CT_CHARSET = re.compile(r"charset\s*=\s*[\"']?([\w.:-]+)", re.I)
+_META_CHARSET = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([\w.:-]+)", re.I)
+
+
+def charset_from_content_type(content_type: str) -> str | None:
+    """``text/html; charset=windows-1250`` -> ``windows-1250``."""
+    m = _CT_CHARSET.search(content_type or "")
+    return m.group(1) if m else None
+
+
+def sniff_meta_charset(data: bytes) -> str | None:
+    """``<meta charset=...>`` or ``<meta http-equiv=Content-Type content="...; charset=...">``
+    in the first 2 KB of an HTML page."""
+    m = _META_CHARSET.search(data[:2048])
+    return m.group(1).decode("ascii", "replace") if m else None
+
+
+def decode_bytes(data: bytes, declared: str | None = None) -> tuple[str, list[str]]:
+    """A UTF-8 byte-order mark wins; then the declared charset (HTTP header or
+    ``<meta charset>``); then UTF-8; anything else is decoded as cp1252 and flagged."""
     problems: list[str] = []
     if data.startswith(b"\xef\xbb\xbf"):
         data = data[3:]
+        declared = None
+    codec = _codec(declared)
+    if declared and codec is None:
+        problems.append(f"charset: declared charset {declared[:40]!r} is unknown; ignored")
+    if codec and codec != "utf-8":
+        try:
+            return data.decode(codec), problems
+        except UnicodeDecodeError:
+            problems.append(f"charset: text does not decode as the declared {declared[:40]}")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -57,6 +100,73 @@ def decode_bytes(data: bytes) -> tuple[str, list[str]]:
         except (UnicodeEncodeError, UnicodeDecodeError):
             pass
     return text, problems
+
+
+# ---------------------------------------------------------------- binary documents
+
+def binary_kind(data: bytes, media_type: str = "") -> str | None:
+    """``"pdf"``, ``"docx"``, another office or zip format, or ``"binary"`` when the bytes are
+    not text at all; None for text. Code only, from the first bytes."""
+    head = data[:1024]
+    if head.startswith(b"%PDF-") or media_type == "pdf":
+        return "pdf"
+    if head.startswith(b"PK\x03\x04"):
+        return "docx" if b"word/" in data[:65536] or media_type == "docx" else "zip archive"
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        return "legacy Office document"
+    if b"\x00" in head and not head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "binary"
+    return None
+
+
+def pdf_text(data: bytes) -> str | None:
+    """Text of a PDF with ``pypdf`` (the optional ``[pdf]`` extra), or None when pypdf is not
+    installed or cannot read the file."""
+    try:
+        import pypdf  # optional: pip install -e ".[pdf]"
+    except ImportError:
+        return None
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(data))
+        return "\n\n".join((page.extract_text() or "").strip() for page in reader.pages).strip()
+    except Exception:  # a broken PDF is a problem on the source, never a crash
+        return None
+
+
+def docx_text(data: bytes) -> str | None:
+    """Paragraph text of a .docx (Office Open XML), standard library only."""
+    import zipfile
+    from xml.etree import ElementTree
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            xml = z.read("word/document.xml")
+        root = ElementTree.fromstring(xml)
+    except Exception:
+        return None
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    paras = []
+    for p in root.iter(f"{w}p"):
+        paras.append("".join(t.text or "" for t in p.iter(f"{w}t")))
+    return "\n".join(" ".join(x.split()) for x in paras if x.strip())
+
+
+def _binary_source(kind: str, data: bytes) -> tuple[str, list[str]]:
+    """(text, problems) for a binary document: its text when code can extract it, else
+    nothing with a clear problem, so no undecodable bytes reach the model."""
+    text = pdf_text(data) if kind == "pdf" else docx_text(data) if kind == "docx" else None
+    if text:
+        return text, [f"binary document ({kind}): text extracted by code"
+                      + (" with pypdf" if kind == "pdf" else "")]
+    hint = " (install the [pdf] extra to read PDFs)" if kind == "pdf" and not _has_pypdf() else ""
+    return "", [f"binary document ({kind}), text not extracted; not read{hint}"]
+
+
+def _has_pypdf() -> bool:
+    try:
+        import pypdf  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 # ---------------------------------------------------------------- HTML
@@ -379,32 +489,71 @@ def media_type_for(name: str, content_type: str = "") -> str:
         return SUPPORTED[ext]
     ct = content_type.lower()
     for key, mt in (("html", "html"), ("json", "json"), ("csv", "csv"), ("calendar", "ics"),
-                    ("rfc822", "eml"), ("markdown", "md")):
+                    ("rfc822", "eml"), ("markdown", "md"), ("pdf", "pdf"), ("wordprocessingml", "docx")):
         if key in ct:
             return mt
     return "txt"
 
 
+_MOUNT = re.compile(r"""<(?:div|main|body)[^>]+id\s*=\s*["']?(?:root|app|__next|__nuxt|svelte|main-app)\b""", re.I)
+_NOSCRIPT_JS = re.compile(r"<noscript[^>]*>(?:(?!</noscript>).)*java\s*script", re.I | re.S)
+_SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script>", re.I | re.S)
+
+
+def needs_javascript(html: str, text: str) -> str | None:
+    """A problem line when a page shows almost no text without scripts (a single-page app):
+    the run would otherwise say the page states nothing. Code only."""
+    scripts = _SCRIPT.findall(html)
+    if not scripts:
+        return None
+    title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    visible = text.replace(" ".join(title.group(1).split()), "", 1) if title else text
+    words = len(visible.split())
+    if words >= 40:
+        return None
+    if _NOSCRIPT_JS.search(html) or _MOUNT.search(html) or sum(len(x) for x in scripts) > 2000:
+        return (f"page needs JavaScript: almost no text without scripts ({words} words); "
+                "Desk reads static HTML only, so dates on this page may be missing")
+    return None
+
+
 def build_source(source_id: str, origin: str, data: bytes, media_type: str,
-                 kind: SourceKind | None = None, meta: dict[str, str] | None = None) -> Source:
-    """Single path for every input: bytes in, ``Source`` out. Never raises."""
+                 kind: SourceKind | None = None, meta: dict[str, str] | None = None,
+                 charset: str | None = None) -> Source:
+    """Single path for every input: bytes in, ``Source`` out. Never raises.
+    ``charset``: the charset the server declared (HTTP Content-Type), if any."""
     problems: list[str] = []
     hidden: list[HiddenSpan] = []
     meta = dict(meta or {})
     if len(data) > MAX_BYTES:
         data = data[:MAX_BYTES]
         problems.append("too large: truncated at 2 MB")
+    binary = binary_kind(data, media_type) if media_type != "eml" else None
+    if binary:
+        text, probs = _binary_source(binary, data)
+        problems += probs
+        kind = kind or (SourceKind.WEB if origin.startswith(("http://", "https://")) else SourceKind.DOCUMENT)
+        import hashlib
+        return Source(id=source_id, kind=kind, origin=origin,
+                      media_type=binary if binary in ("pdf", "docx") else media_type, raw=text,
+                      text=text, fetched_at=utc_now(),
+                      sha256=sha256_text(text) if text else hashlib.sha256(data).hexdigest(),
+                      problems=tuple(problems), meta=meta)
     if media_type == "eml":
         raw, _ = decode_bytes(data)
         text, hidden, probs, m = email_to_text(data)
         problems += probs
         meta.update(m)
     else:
-        raw, probs = decode_bytes(data)
+        declared = charset or (sniff_meta_charset(data) if media_type == "html" else None)
+        raw, probs = decode_bytes(data, declared)
         problems += probs
         if media_type == "html":
             text, hidden, probs = html_to_text(raw)
             problems += probs
+            js = needs_javascript(raw, text)
+            if js:
+                problems.append(js)
         else:
             text = raw
             if media_type == "json":

@@ -14,6 +14,7 @@ dependencies = ["pydantic>=2.6,<3", "rich>=13"]
 [project.optional-dependencies]
 dev = ["pytest"]
 live = ["anthropic>=2.3"]
+pdf = ["pypdf>=4"]  # optional: text of PDF sources (pure Python)
 
 [project.scripts]
 desk = "desk.cli:main"

@@ -28,7 +28,7 @@ from .contracts import (
 )
 from .extract import extract
 from .fetch import Fetcher, host_key
-from .readers import build_source, list_files, media_type_for, read_file
+from .readers import build_source, charset_from_content_type, list_files, media_type_for, read_file
 from .verify import check_value, quote_in_text, value_in_quote, verify_quote, year_problem
 from . import awards as awards_mod
 from . import outputs, regional
@@ -319,7 +319,8 @@ class Runner:
                                 media_type_for(item.url, res.headers.get("content-type", "")),
                                 kind=item.spec.kind,
                                 meta={"final_url": res.final_url or item.url,
-                                      "content_type": res.headers.get("content-type", "")})
+                                      "content_type": res.headers.get("content-type", "")},
+                                charset=charset_from_content_type(res.headers.get("content-type", "")))
         assert item.path is not None
         if not self._allow(Action.READ_FILE, str(item.path), item.source_id):
             self.skipped.append((item.source_id, "read blocked by policy"))
