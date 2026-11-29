@@ -199,6 +199,18 @@ def report(presses: list[Press], n: int) -> str:
                   f"to exit: {_stats([p.to_exit_ms for p in ps])} ms. "
                   f"Calls started after STOP: **{sum(p.calls_after for p in ps)}** in {len(ps)} presses; "
                   f"calls completed after STOP: **{sum(p.completed_after for p in ps)}**.", ""]
+    lines += ["*To exit* is longer than *to run_end* because it includes what `desk run` does after "
+              "the run has ended: closing the trace and printing the summary.", "",
+              "## Before the fix (commit `8797e18`, 3 presses with the same seed)",
+              "",
+              "This bench found a real gap. STOP during the fetch was only seen once the fetch timed "
+              "out (2 s in mock, 20 s live), because the wait for the first byte did not look at the "
+              "switch; and the fixed-order runner then wrote the brief and the note after the stop and "
+              "ended DONE (exit code 0). Measured: to run_end 1119 / 1694 / 1788 ms, 2 calls started "
+              "and completed after STOP in each of the 3 presses. The model scenario was already "
+              "clean (27 / 30 / 42 ms, 0 calls after STOP). Fixed in commit `4c9fbe5`: the wait for the "
+              "server and each chunk read run in a worker thread abandoned on a stop, and the runner "
+              "checks the switch before writing outputs.", ""]
     lines += ["The test `tests/test_kill_latency.py` repeats a short version of this bench on every "
               "CI run and asserts 0 calls after STOP (the time bound there is generous, 2 s, so a slow "
               "CI machine does not fail it).", ""]
