@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import socket
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -23,6 +24,7 @@ MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT_S = 20.0
 RETRIES = 2
 MAX_REDIRECTS = 5
+CANCEL_POLL_S = 0.05  # how often a blocked request looks at the kill switch
 USER_AGENT = f"DeadlineDesk/{__version__} (+https://github.com/AndroidiTesty/agentware-night-shift)"
 
 Gate = Callable[[str], tuple[bool, str]]
@@ -99,6 +101,40 @@ class Fetcher:
             return FetchResult(url, "cancelled", reason="kill switch during fetch")
 
     # -- internals
+
+    def _cancellable(self, fn: Callable[[], object], on_abandon: Callable[[object], None] | None = None):
+        """Run one blocking network step (connect and wait for headers, or read a chunk) in a
+        worker thread and look at the kill switch every ``CANCEL_POLL_S`` while it waits. A
+        server that accepts the connection and never answers would otherwise hold a stop for
+        the whole timeout. On a stop the step is abandoned (its result, if it ever arrives, is
+        passed to ``on_abandon`` and never read) and ``FetchCancelled`` is raised."""
+        box: dict[str, object] = {}
+        done = threading.Event()
+
+        def work() -> None:
+            try:
+                box["value"] = fn()
+            except BaseException as exc:  # handed to the waiting thread
+                box["exc"] = exc
+            finally:
+                done.set()
+
+        threading.Thread(target=work, name="desk-fetch", daemon=True).start()
+        while not done.wait(CANCEL_POLL_S):
+            if self.should_cancel():
+                if on_abandon is not None:
+                    def cleanup() -> None:
+                        done.wait()
+                        if "value" in box:
+                            try:
+                                on_abandon(box["value"])
+                            except Exception:
+                                pass
+                    threading.Thread(target=cleanup, name="desk-fetch-cleanup", daemon=True).start()
+                raise FetchCancelled()
+        if "exc" in box:
+            raise box["exc"]  # type: ignore[misc]
+        return box["value"]
 
     def _get(self, url: str) -> FetchResult:
         ok, why = self.gate(url)
@@ -185,7 +221,8 @@ class Fetcher:
         req = urllib.request.Request(url, method=method, data=data, headers=headers)
         start = time.monotonic()
         try:
-            resp = _OPENER.open(req, timeout=self.timeout)
+            resp = self._cancellable(lambda: _OPENER.open(req, timeout=self.timeout),
+                                     on_abandon=lambda r: r.close())
         except urllib.error.HTTPError as e:
             headers = {k.lower(): v for k, v in (e.headers or {}).items()}
             if e.code in (301, 302, 303, 307, 308):
@@ -216,7 +253,7 @@ class Fetcher:
                     return FetchResult(url, "timeout", status=resp.status,
                                        reason=f"body not complete in {self.timeout:g} s")
                 try:
-                    chunk = resp.read(65536)
+                    chunk = self._cancellable(lambda: resp.read(65536))
                 except (socket.timeout, TimeoutError):
                     return FetchResult(url, "timeout", status=resp.status,
                                        reason=f"no response in {self.timeout:g} s")
