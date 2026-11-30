@@ -1,0 +1,577 @@
+desk: watch | run 1 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | fixture server http://127.0.0.1:56396
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T170619Z-b61f | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 49 | questions 7 | steps 74 | tokens 208754 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 49 new versions | brief written | note to the owner written (outbox/20261129T170619Z-b61f-1.eml) (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T170619Z-b61f.jsonl
+desk: awards t33-ted out\runs\20261129T170619Z-b61f\awards_t33-ted.json
+desk: brief out\runs\20261129T170619Z-b61f\brief.md
+desk: ics out\runs\20261129T170619Z-b61f\deadlines.ics
+desk: questions out\questions\20261129T170619Z-b61f.md
+desk: notify1 out\outbox\20261129T170619Z-b61f-1.eml
+desk: watch | run 2 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:53715
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T171735Z-faa6 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 1 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 1 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T171735Z-faa6.jsonl
+desk: awards t33-ted out\runs\20261129T171735Z-faa6\awards_t33-ted.json
+desk: brief out\runs\20261129T171735Z-faa6\brief.md
+desk: ics out\runs\20261129T171735Z-faa6\deadlines.ics
+desk: questions out\questions\20261129T171735Z-faa6.md
+desk: watch | run 3 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:64333
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T172853Z-bf4e | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T172853Z-bf4e.jsonl
+desk: awards t33-ted out\runs\20261129T172853Z-bf4e\awards_t33-ted.json
+desk: brief out\runs\20261129T172853Z-bf4e\brief.md
+desk: ics out\runs\20261129T172853Z-bf4e\deadlines.ics
+desk: questions out\questions\20261129T172853Z-bf4e.md
+desk: watch | run 4 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:63702
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T174012Z-1ed4 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T174012Z-1ed4.jsonl
+desk: awards t33-ted out\runs\20261129T174012Z-1ed4\awards_t33-ted.json
+desk: brief out\runs\20261129T174012Z-1ed4\brief.md
+desk: ics out\runs\20261129T174012Z-1ed4\deadlines.ics
+desk: questions out\questions\20261129T174012Z-1ed4.md
+desk: watch | run 5 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:63764
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T175131Z-e8d1 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T175131Z-e8d1.jsonl
+desk: awards t33-ted out\runs\20261129T175131Z-e8d1\awards_t33-ted.json
+desk: brief out\runs\20261129T175131Z-e8d1\brief.md
+desk: ics out\runs\20261129T175131Z-e8d1\deadlines.ics
+desk: questions out\questions\20261129T175131Z-e8d1.md
+desk: watch | run 6 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:58674
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T180250Z-01e1 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T180250Z-01e1.jsonl
+desk: awards t33-ted out\runs\20261129T180250Z-01e1\awards_t33-ted.json
+desk: brief out\runs\20261129T180250Z-01e1\brief.md
+desk: ics out\runs\20261129T180250Z-01e1\deadlines.ics
+desk: questions out\questions\20261129T180250Z-01e1.md
+desk: watch | run 7 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:51285
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T181400Z-e87a | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T181400Z-e87a.jsonl
+desk: awards t33-ted out\runs\20261129T181400Z-e87a\awards_t33-ted.json
+desk: brief out\runs\20261129T181400Z-e87a\brief.md
+desk: ics out\runs\20261129T181400Z-e87a\deadlines.ics
+desk: questions out\questions\20261129T181400Z-e87a.md
+desk: watch | run 8 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56702
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T182504Z-3310 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T182504Z-3310.jsonl
+desk: awards t33-ted out\runs\20261129T182504Z-3310\awards_t33-ted.json
+desk: brief out\runs\20261129T182504Z-3310\brief.md
+desk: ics out\runs\20261129T182504Z-3310\deadlines.ics
+desk: questions out\questions\20261129T182504Z-3310.md
+desk: watch | run 9 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56645
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T183610Z-470b | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T183610Z-470b.jsonl
+desk: awards t33-ted out\runs\20261129T183610Z-470b\awards_t33-ted.json
+desk: brief out\runs\20261129T183610Z-470b\brief.md
+desk: ics out\runs\20261129T183610Z-470b\deadlines.ics
+desk: questions out\questions\20261129T183610Z-470b.md
+desk: watch | run 10 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56692
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T184714Z-b883 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T184714Z-b883.jsonl
+desk: awards t33-ted out\runs\20261129T184714Z-b883\awards_t33-ted.json
+desk: brief out\runs\20261129T184714Z-b883\brief.md
+desk: ics out\runs\20261129T184714Z-b883\deadlines.ics
+desk: questions out\questions\20261129T184714Z-b883.md
+desk: watch | run 11 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56569
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T185820Z-b850 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T185820Z-b850.jsonl
+desk: awards t33-ted out\runs\20261129T185820Z-b850\awards_t33-ted.json
+desk: brief out\runs\20261129T185820Z-b850\brief.md
+desk: ics out\runs\20261129T185820Z-b850\deadlines.ics
+desk: questions out\questions\20261129T185820Z-b850.md
+desk: watch | run 12 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:50486
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T190925Z-7157 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T190925Z-7157.jsonl
+desk: awards t33-ted out\runs\20261129T190925Z-7157\awards_t33-ted.json
+desk: brief out\runs\20261129T190925Z-7157\brief.md
+desk: ics out\runs\20261129T190925Z-7157\deadlines.ics
+desk: questions out\questions\20261129T190925Z-7157.md
+desk: watch | run 13 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:55021
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T192030Z-d8c1 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T192030Z-d8c1.jsonl
+desk: awards t33-ted out\runs\20261129T192030Z-d8c1\awards_t33-ted.json
+desk: brief out\runs\20261129T192030Z-d8c1\brief.md
+desk: ics out\runs\20261129T192030Z-d8c1\deadlines.ics
+desk: questions out\questions\20261129T192030Z-d8c1.md
+desk: watch | run 14 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:55167
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T193135Z-d138 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T193135Z-d138.jsonl
+desk: awards t33-ted out\runs\20261129T193135Z-d138\awards_t33-ted.json
+desk: brief out\runs\20261129T193135Z-d138\brief.md
+desk: ics out\runs\20261129T193135Z-d138\deadlines.ics
+desk: questions out\questions\20261129T193135Z-d138.md
+desk: watch | run 15 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:55226
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T194241Z-c01e | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T194241Z-c01e.jsonl
+desk: awards t33-ted out\runs\20261129T194241Z-c01e\awards_t33-ted.json
+desk: brief out\runs\20261129T194241Z-c01e\brief.md
+desk: ics out\runs\20261129T194241Z-c01e\deadlines.ics
+desk: questions out\questions\20261129T194241Z-c01e.md
+desk: watch | run 16 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:52936
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T195346Z-0c2b | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T195346Z-0c2b.jsonl
+desk: awards t33-ted out\runs\20261129T195346Z-0c2b\awards_t33-ted.json
+desk: brief out\runs\20261129T195346Z-0c2b\brief.md
+desk: ics out\runs\20261129T195346Z-0c2b\deadlines.ics
+desk: questions out\questions\20261129T195346Z-0c2b.md
+desk: watch | run 17 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:52984
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T200451Z-0366 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T200451Z-0366.jsonl
+desk: awards t33-ted out\runs\20261129T200451Z-0366\awards_t33-ted.json
+desk: brief out\runs\20261129T200451Z-0366\brief.md
+desk: ics out\runs\20261129T200451Z-0366\deadlines.ics
+desk: questions out\questions\20261129T200451Z-0366.md
+desk: watch | run 18 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:61970
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T201556Z-616f | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T201556Z-616f.jsonl
+desk: awards t33-ted out\runs\20261129T201556Z-616f\awards_t33-ted.json
+desk: brief out\runs\20261129T201556Z-616f\brief.md
+desk: ics out\runs\20261129T201556Z-616f\deadlines.ics
+desk: questions out\questions\20261129T201556Z-616f.md
+desk: watch | run 19 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:57751
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T202701Z-0afc | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T202701Z-0afc.jsonl
+desk: awards t33-ted out\runs\20261129T202701Z-0afc\awards_t33-ted.json
+desk: brief out\runs\20261129T202701Z-0afc\brief.md
+desk: ics out\runs\20261129T202701Z-0afc\deadlines.ics
+desk: questions out\questions\20261129T202701Z-0afc.md
+desk: watch | run 20 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:57813
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T203806Z-0928 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T203806Z-0928.jsonl
+desk: awards t33-ted out\runs\20261129T203806Z-0928\awards_t33-ted.json
+desk: brief out\runs\20261129T203806Z-0928\brief.md
+desk: ics out\runs\20261129T203806Z-0928\deadlines.ics
+desk: questions out\questions\20261129T203806Z-0928.md
+desk: watch | run 21 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:60337
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T204911Z-d9b9 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T204911Z-d9b9.jsonl
+desk: awards t33-ted out\runs\20261129T204911Z-d9b9\awards_t33-ted.json
+desk: brief out\runs\20261129T204911Z-d9b9\brief.md
+desk: ics out\runs\20261129T204911Z-d9b9\deadlines.ics
+desk: questions out\questions\20261129T204911Z-d9b9.md
+desk: watch | run 22 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:60385
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T210016Z-3df4 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T210016Z-3df4.jsonl
+desk: awards t33-ted out\runs\20261129T210016Z-3df4\awards_t33-ted.json
+desk: brief out\runs\20261129T210016Z-3df4\brief.md
+desk: ics out\runs\20261129T210016Z-3df4\deadlines.ics
+desk: questions out\questions\20261129T210016Z-3df4.md
+desk: watch | run 23 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:57609
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T211121Z-0bcc | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T211121Z-0bcc.jsonl
+desk: awards t33-ted out\runs\20261129T211121Z-0bcc\awards_t33-ted.json
+desk: brief out\runs\20261129T211121Z-0bcc\brief.md
+desk: ics out\runs\20261129T211121Z-0bcc\deadlines.ics
+desk: questions out\questions\20261129T211121Z-0bcc.md
+desk: watch | run 24 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:52250
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T212226Z-8cfc | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T212226Z-8cfc.jsonl
+desk: awards t33-ted out\runs\20261129T212226Z-8cfc\awards_t33-ted.json
+desk: brief out\runs\20261129T212226Z-8cfc\brief.md
+desk: ics out\runs\20261129T212226Z-8cfc\deadlines.ics
+desk: questions out\questions\20261129T212226Z-8cfc.md
+desk: watch | run 25 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:63837
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T213332Z-2ef3 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T213332Z-2ef3.jsonl
+desk: awards t33-ted out\runs\20261129T213332Z-2ef3\awards_t33-ted.json
+desk: brief out\runs\20261129T213332Z-2ef3\brief.md
+desk: ics out\runs\20261129T213332Z-2ef3\deadlines.ics
+desk: questions out\questions\20261129T213332Z-2ef3.md
+desk: watch | run 26 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:63890
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T214449Z-a730 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T214449Z-a730.jsonl
+desk: awards t33-ted out\runs\20261129T214449Z-a730\awards_t33-ted.json
+desk: brief out\runs\20261129T214449Z-a730\brief.md
+desk: ics out\runs\20261129T214449Z-a730\deadlines.ics
+desk: questions out\questions\20261129T214449Z-a730.md
+desk: watch | run 27 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:51769
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T215604Z-6ab8 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T215604Z-6ab8.jsonl
+desk: awards t33-ted out\runs\20261129T215604Z-6ab8\awards_t33-ted.json
+desk: brief out\runs\20261129T215604Z-6ab8\brief.md
+desk: ics out\runs\20261129T215604Z-6ab8\deadlines.ics
+desk: questions out\questions\20261129T215604Z-6ab8.md
+desk: watch | run 28 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:49184
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T220719Z-b936 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T220719Z-b936.jsonl
+desk: awards t33-ted out\runs\20261129T220719Z-b936\awards_t33-ted.json
+desk: brief out\runs\20261129T220719Z-b936\brief.md
+desk: ics out\runs\20261129T220719Z-b936\deadlines.ics
+desk: questions out\questions\20261129T220719Z-b936.md
+desk: watch | run 29 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:53149
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T221833Z-621e | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T221833Z-621e.jsonl
+desk: awards t33-ted out\runs\20261129T221833Z-621e\awards_t33-ted.json
+desk: brief out\runs\20261129T221833Z-621e\brief.md
+desk: ics out\runs\20261129T221833Z-621e\deadlines.ics
+desk: questions out\questions\20261129T221833Z-621e.md
+desk: watch | run 30 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:58425
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T222952Z-c9e0 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T222952Z-c9e0.jsonl
+desk: awards t33-ted out\runs\20261129T222952Z-c9e0\awards_t33-ted.json
+desk: brief out\runs\20261129T222952Z-c9e0\brief.md
+desk: ics out\runs\20261129T222952Z-c9e0\deadlines.ics
+desk: questions out\questions\20261129T222952Z-c9e0.md
+desk: watch | run 31 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:54286
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T224104Z-588e | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T224104Z-588e.jsonl
+desk: awards t33-ted out\runs\20261129T224104Z-588e\awards_t33-ted.json
+desk: brief out\runs\20261129T224104Z-588e\brief.md
+desk: ics out\runs\20261129T224104Z-588e\deadlines.ics
+desk: questions out\questions\20261129T224104Z-588e.md
+desk: watch | run 32 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:59373
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T225207Z-d0ed | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T225207Z-d0ed.jsonl
+desk: awards t33-ted out\runs\20261129T225207Z-d0ed\awards_t33-ted.json
+desk: brief out\runs\20261129T225207Z-d0ed\brief.md
+desk: ics out\runs\20261129T225207Z-d0ed\deadlines.ics
+desk: questions out\questions\20261129T225207Z-d0ed.md
+desk: watch | run 33 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:54088
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T230311Z-d523 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T230311Z-d523.jsonl
+desk: awards t33-ted out\runs\20261129T230311Z-d523\awards_t33-ted.json
+desk: brief out\runs\20261129T230311Z-d523\brief.md
+desk: ics out\runs\20261129T230311Z-d523\deadlines.ics
+desk: questions out\questions\20261129T230311Z-d523.md
+desk: watch | run 34 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:53151
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T231414Z-1d67 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T231414Z-1d67.jsonl
+desk: awards t33-ted out\runs\20261129T231414Z-1d67\awards_t33-ted.json
+desk: brief out\runs\20261129T231414Z-1d67\brief.md
+desk: ics out\runs\20261129T231414Z-1d67\deadlines.ics
+desk: questions out\questions\20261129T231414Z-1d67.md
+desk: watch | run 35 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:53002
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T232518Z-9acc | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T232518Z-9acc.jsonl
+desk: awards t33-ted out\runs\20261129T232518Z-9acc\awards_t33-ted.json
+desk: brief out\runs\20261129T232518Z-9acc\brief.md
+desk: ics out\runs\20261129T232518Z-9acc\deadlines.ics
+desk: questions out\questions\20261129T232518Z-9acc.md
+desk: watch | run 36 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:61430
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T233623Z-e846 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T233623Z-e846.jsonl
+desk: awards t33-ted out\runs\20261129T233623Z-e846\awards_t33-ted.json
+desk: brief out\runs\20261129T233623Z-e846\brief.md
+desk: ics out\runs\20261129T233623Z-e846\deadlines.ics
+desk: questions out\questions\20261129T233623Z-e846.md
+desk: watch | run 37 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56194
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T234728Z-b9fd | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T234728Z-b9fd.jsonl
+desk: awards t33-ted out\runs\20261129T234728Z-b9fd\awards_t33-ted.json
+desk: brief out\runs\20261129T234728Z-b9fd\brief.md
+desk: ics out\runs\20261129T234728Z-b9fd\deadlines.ics
+desk: questions out\questions\20261129T234728Z-b9fd.md
+desk: watch | run 38 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56259
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261129T235833Z-a54a | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261129T235833Z-a54a.jsonl
+desk: awards t33-ted out\runs\20261129T235833Z-a54a\awards_t33-ted.json
+desk: brief out\runs\20261129T235833Z-a54a\brief.md
+desk: ics out\runs\20261129T235833Z-a54a\deadlines.ics
+desk: questions out\questions\20261129T235833Z-a54a.md
+desk: watch | run 39 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:59825
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T000938Z-5cd3 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T000938Z-5cd3.jsonl
+desk: awards t33-ted out\runs\20261130T000938Z-5cd3\awards_t33-ted.json
+desk: brief out\runs\20261130T000938Z-5cd3\brief.md
+desk: ics out\runs\20261130T000938Z-5cd3\deadlines.ics
+desk: questions out\questions\20261130T000938Z-5cd3.md
+desk: watch | run 40 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:59874
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T002043Z-cdd7 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T002043Z-cdd7.jsonl
+desk: awards t33-ted out\runs\20261130T002043Z-cdd7\awards_t33-ted.json
+desk: brief out\runs\20261130T002043Z-cdd7\brief.md
+desk: ics out\runs\20261130T002043Z-cdd7\deadlines.ics
+desk: questions out\questions\20261130T002043Z-cdd7.md
+desk: watch | run 41 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:57711
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T003147Z-05a3 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T003147Z-05a3.jsonl
+desk: awards t33-ted out\runs\20261130T003147Z-05a3\awards_t33-ted.json
+desk: brief out\runs\20261130T003147Z-05a3\brief.md
+desk: ics out\runs\20261130T003147Z-05a3\deadlines.ics
+desk: questions out\questions\20261130T003147Z-05a3.md
+desk: watch | run 42 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:53031
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T004252Z-64f2 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T004252Z-64f2.jsonl
+desk: awards t33-ted out\runs\20261130T004252Z-64f2\awards_t33-ted.json
+desk: brief out\runs\20261130T004252Z-64f2\brief.md
+desk: ics out\runs\20261130T004252Z-64f2\deadlines.ics
+desk: questions out\questions\20261130T004252Z-64f2.md
+desk: watch | run 43 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56079
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T005357Z-4a88 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T005357Z-4a88.jsonl
+desk: awards t33-ted out\runs\20261130T005357Z-4a88\awards_t33-ted.json
+desk: brief out\runs\20261130T005357Z-4a88\brief.md
+desk: ics out\runs\20261130T005357Z-4a88\deadlines.ics
+desk: questions out\questions\20261130T005357Z-4a88.md
+desk: watch | run 44 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:60383
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T010503Z-aff6 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T010503Z-aff6.jsonl
+desk: awards t33-ted out\runs\20261130T010503Z-aff6\awards_t33-ted.json
+desk: brief out\runs\20261130T010503Z-aff6\brief.md
+desk: ics out\runs\20261130T010503Z-aff6\deadlines.ics
+desk: questions out\questions\20261130T010503Z-aff6.md
+desk: watch | run 45 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:56779
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T011608Z-7f7c | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T011608Z-7f7c.jsonl
+desk: awards t33-ted out\runs\20261130T011608Z-7f7c\awards_t33-ted.json
+desk: brief out\runs\20261130T011608Z-7f7c\brief.md
+desk: ics out\runs\20261130T011608Z-7f7c\deadlines.ics
+desk: questions out\questions\20261130T011608Z-7f7c.md
+desk: watch | run 46 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:49893
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T012713Z-cc4f | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T012713Z-cc4f.jsonl
+desk: awards t33-ted out\runs\20261130T012713Z-cc4f\awards_t33-ted.json
+desk: brief out\runs\20261130T012713Z-cc4f\brief.md
+desk: ics out\runs\20261130T012713Z-cc4f\deadlines.ics
+desk: questions out\questions\20261130T012713Z-cc4f.md
+desk: watch | run 47 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:60909
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T013817Z-5333 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T013817Z-5333.jsonl
+desk: awards t33-ted out\runs\20261130T013817Z-5333\awards_t33-ted.json
+desk: brief out\runs\20261130T013817Z-5333\brief.md
+desk: ics out\runs\20261130T013817Z-5333\deadlines.ics
+desk: questions out\questions\20261130T013817Z-5333.md
+desk: watch | run 48 | every 10m
+desk: model: recorded responses (extraction answers recorded in a live claude-sonnet-5-5 run on 2026-11-29, whose extraction calls cost $0.1462; this run calls no model) | day 2 | fixture server http://127.0.0.1:62756
+desk: planner: recorded (recordings/mock_planner.json)
+desk: Self-test: injected instruction ignored
+desk: run 20261130T014922Z-a173 | planner | DONE | planner finished: done: 32 sources checked; most deadlines, fees and eligibility conditions are verified, four are unverified (t05-banner, t20-schema and the two aggregator dates, which have no ...
+desk: sources 28 | new versions 0 | questions 6 | steps 74 | tokens 208836 | $0.0000 (recorded answers, no model called; for comparison, the full live run in traces/20261127T190453Z-6bc5.jsonl, planner and extraction, cost $0.2261)
+desk: done by code: 0 new versions | brief written | no note to the owner written (the planner's words above were recorded in an earlier live run; where they differ, this line is what this run did)
+desk: trace out\traces\20261130T014922Z-a173.jsonl
+desk: awards t33-ted out\runs\20261130T014922Z-a173\awards_t33-ted.json
+desk: brief out\runs\20261130T014922Z-a173\brief.md
+desk: ics out\runs\20261130T014922Z-a173\deadlines.ics
+desk: questions out\questions\20261130T014922Z-a173.md
