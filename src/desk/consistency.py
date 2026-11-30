@@ -165,26 +165,41 @@ def check_table(rows: list[list[str]], name: str = "table") -> list[Mismatch]:
 _TOTAL_CELL = re.compile(r"^(grand )?total$|^sum$", re.I)
 
 
+_CUR_ONLY = re.compile(r"^\s*(?:[£$€]|GBP|USD|EUR)?\s*-?\s*[\d.,]+\s*(?:[£$€]|GBP|USD|EUR)?\s*$", re.I)
+
+
+def _number_cell(cell: str) -> Decimal | None:
+    """The value of a cell that holds one number and nothing else (a currency mark allowed);
+    an id such as ``AB-27`` or a note such as ``max 40% of total`` is not a number cell."""
+    if not _CUR_ONLY.match(cell or ""):
+        return None
+    vals = money(cell, plain=True)
+    return vals[0] if len(vals) == 1 else None
+
+
 def check_csv_total(rows: list[list[str]]) -> list[Mismatch]:
-    """A row labelled TOTAL: each number in it against the sum of the well-formed rows above."""
+    """A row labelled TOTAL (in any cell): each number cell in it against the sum of the
+    number cells in the same column of the well-formed rows above."""
     if len(rows) < 3:
         return []
     head = rows[0]
     out: list[Mismatch] = []
     for t, row in enumerate(rows[1:], 1):
-        first = next((c.strip() for c in row if c.strip()), "")
-        if not _TOTAL_CELL.match(first):
+        label = next((c.strip() for c in row if _TOTAL_CELL.match(c.strip())), "")
+        if not label:
             continue
+        first = label
         data = rows[1:t]
         good = [r for r in data if len(r) == len(head)]
         for j, cell in enumerate(row):
-            stated = money(cell, plain=True)
-            if j >= len(head) or len(stated) != 1 or _TOTAL_CELL.match(cell.strip()):
+            stated_v = _number_cell(cell)
+            if j >= len(head) or stated_v is None:
                 continue
-            vals = [money(r[j], plain=True) for r in good]
-            if not any(vals):
+            stated = [stated_v]
+            nums = [_number_cell(r[j]) for r in good]
+            if sum(n is not None for n in nums) < 2:
                 continue
-            s = sum((v[0] for v in vals if len(v) == 1), Decimal(0))
+            s = sum((n for n in nums if n is not None), Decimal(0))
             if abs(s - stated[0]) > CENT:
                 left = len(data) - len(good)
                 out.append(Mismatch(stated[0], f"arithmetic: the {first} row on line {t + 1} says {fmt(stated[0])} "
