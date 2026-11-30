@@ -478,14 +478,16 @@ def check_table_values(rows: list[list[str]], where: str = "CSV", label: str = "
     return out
 
 
-def check_tables(text: str, raw: str = "", media_type: str = "txt") -> list[str]:
-    """``check_table_values`` over the tables the desk reads: a CSV file, HTML and Markdown tables."""
-    from .consistency import csv_rows, html_tables, md_tables
+def check_tables(text: str, raw: str = "", media_type: str = "txt",
+                 tables: list[list[list[str]]] | None = None) -> list[str]:
+    """``check_table_values`` over the tables the desk reads: a CSV file, HTML and Markdown tables
+    (``tables`` from ``tables.find_tables``, found here when not given)."""
+    from .tables import find_tables
+    if tables is None:
+        tables = find_tables(text, raw, media_type)
     if media_type == "csv":
-        out = check_table_values(csv_rows(raw or text), "CSV", "line")
+        out = check_table_values(tables[0], "CSV", "line")
     else:
-        tables = html_tables(raw) if media_type in ("html", "eml") and "<t" in (raw or "").lower() else []
-        tables += md_tables(text)
         out = []
         for k, rows in enumerate(tables, 1):
             out += check_table_values(rows, f"table {k}" if len(tables) > 1 else "table", "row")

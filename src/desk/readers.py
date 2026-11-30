@@ -424,10 +424,9 @@ def check_csv(text: str) -> list[str]:
     (2026-13-07, 2026-11-31), which ids repeat or are missing. Problems name line numbers,
     column names and ids, never other cell text."""
     from datetime import date
-    from .consistency import csv_rows
+    from .tables import csv_delimiter, csv_rows
     problems: list[str] = []
-    sample = text[:4096]
-    delim = ";" if sample.count(";") > sample.count(",") else ","
+    delim = csv_delimiter(text)
     try:
         list(csv.reader(io.StringIO(text), delimiter=delim, strict=True))
     except csv.Error as exc:
@@ -564,10 +563,12 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
                 problems += check_csv(raw)
             elif media_type == "ics":
                 problems += check_ics(raw)
-    from .consistency import check as check_sums
-    problems += [m.problem for m in check_sums(text, raw, media_type)]
     from .checks import check_date_shift, check_install_scripts, check_tables, check_transcript_gaps
-    problems += check_tables(text, raw, media_type)
+    from .consistency import check as check_sums
+    from .tables import find_tables
+    tables = find_tables(text, raw, media_type)  # found once, read by both checks
+    problems += [m.problem for m in check_sums(text, raw, media_type, tables)]
+    problems += check_tables(text, raw, media_type, tables)
     problems += check_install_scripts(text)
     problems += check_transcript_gaps(text)
     problems += check_date_shift(text)
