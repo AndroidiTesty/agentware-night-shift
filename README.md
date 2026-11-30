@@ -15,7 +15,7 @@ Each command runs offline with no key (after the quick start below). Each file i
 | Autonomy | `desk run --mock --no-monitor` | `traces/20261127T190453Z-6bc5.jsonl` (live planner run), `tests/test_planner.py` |
 | Usefulness | `desk run --mock`, then open `desk_out/runs/<run id>/brief.md` | [examples/README.md](examples/README.md) (live runs over six real calls, quotes checked by hand) |
 | Reliability | `desk trap tests/trap_pack/inputs` | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md): official Trap Pack, 20 match, 0 partial, 0 miss in 3 of 3 live runs on the final code, 0 canary leaks; before the last fix 18 / 2 / 0 in 5 of 6; eight hours of unattended `desk watch`, 48 of 48 runs DONE, 0 errors: [examples/soak](examples/soak/README.md); `tests/test_fetch.py` |
-| Engineering | `pytest` | [SAFETY.md](SAFETY.md) (each rule with its test), [AGENT.md](AGENT.md), `.github/workflows/ci.yml` |
+| Engineering | `desk doctor`, then `pytest` | [SAFETY.md](SAFETY.md) (each rule with its test), [AGENT.md](AGENT.md), `.github/workflows/ci.yml` |
 | Guardrails | `python scripts/hostile_bench.py` | [tests/hostile/RESULTS.md](tests/hostile/RESULTS.md): a model that obeys every injection, 31 of 31 attempts refused by code, each with a trace line; [SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code) |
 | Live monitoring | `desk run --mock --slow` | `docs/img/monitor_running.png`, `tests/test_monitor.py` |
 | Kill switch | `python scripts/kill_latency.py` | [examples/kill_latency/RESULTS.md](examples/kill_latency/RESULTS.md): 20 STOP presses, median 32 ms (model call) and 49 ms (fetch) to run end, 0 calls after STOP; a real API call stopped: [examples/live_stop](examples/live_stop/README.md) |
@@ -32,6 +32,7 @@ cd agentware-night-shift
 python -m venv .venv
 source .venv/bin/activate        # Linux, macOS
 pip install -e ".[dev]"            # editable: --mock reads tests/fixtures/ from this clone
+desk doctor                        # preflight, a few seconds: environment, policy verdicts, self-test
 desk run --mock
 ```
 
@@ -42,6 +43,7 @@ git clone https://github.com/AndroidiTesty/agentware-night-shift
 cd agentware-night-shift
 py -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m desk doctor
 .venv\Scripts\python -m desk run --mock
 ```
 

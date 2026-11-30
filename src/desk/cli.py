@@ -504,6 +504,8 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--sources", default="sources.json", help="the source list (created if missing)")
     a.add_argument("--check", default="weekly", choices=["daily", "weekly", "monthly"])
     a.set_defaults(func=_add)
+    sub.add_parser("doctor", help="preflight: environment, policy and self-test, no key (run this first)",
+                   add_help=False)
     sub.add_parser("replay", help="replay a trace offline (desk replay -h)", add_help=False)
     sub.add_parser("verify-trace", help="check a trace's hash chain (edited, deleted or moved lines)",
                    add_help=False)
@@ -543,6 +545,9 @@ def safe_console(*streams) -> None:
 def main(argv: list[str] | None = None) -> int:
     safe_console()
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "doctor":
+        from .doctor import main as doctor_main
+        return doctor_main(argv[1:])
     if argv and argv[0] == "replay":
         from .replay import main as replay_main
         return replay_main(argv[1:])
