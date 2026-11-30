@@ -41,7 +41,14 @@ ZONES: dict[str, tuple[float, float | None, str]] = {
     # "Anywhere on Earth": the last place on Earth where the day has not ended (UTC-12),
     # the usual zone of calls for papers and many grant calls
     "AoE": (-12, None, ""), "AOE": (-12, None, ""),
+    # German names of Central European time, as German calls and tenders write them
+    "MEZ": (1, None, ""), "MESZ": (2, None, ""),
+    # UK local time (GMT in winter, BST in summer); reached only through the long names
+    # below, never as a bare "UK", which is far more often the country than a zone
+    "UK": (0, 1, "eu"),
 }
+# Zone names that are only read through LONG, never on their own.
+NOT_BARE = {"Z", "UK"}
 LONG = {
     "pacific time": "PT", "pacific standard time": "PST", "pacific daylight time": "PDT",
     "mountain time": "MT", "mountain standard time": "MST", "mountain daylight time": "MDT",
@@ -50,21 +57,30 @@ LONG = {
     "central european time": "CET", "central european summer time": "CEST",
     "coordinated universal time": "UTC", "greenwich mean time": "GMT",
     "anywhere on earth": "AoE", "anywhere-on-earth": "AoE",
+    "central european standard time": "CET", "eastern european time": "EET",
+    "mitteleuropäische zeit": "MEZ", "mitteleuropäische sommerzeit": "MESZ",
+    "uk time": "UK", "uk local time": "UK", "british time": "UK",
 }
 
 # The abbreviations ``checks`` reads next to a clock time ("10:00 PST"). CST and IST are
 # left out: each names more than one zone. Offsets come from ZONES.
 CHECK_ABBR: dict[str, tuple[float, ...]] = {
     a: (ZONES[a][0],) if ZONES[a][1] is None else (ZONES[a][0], ZONES[a][1])
-    for a in ("UTC", "GMT", "BST", "CET", "CEST", "EET", "EEST", "EST", "EDT", "ET", "CDT",
-              "MST", "MDT", "PST", "PDT", "PT", "JST", "AEST", "AEDT")
+    for a in ("UTC", "GMT", "BST", "CET", "CEST", "MEZ", "MESZ", "EET", "EEST", "EST", "EDT", "ET",
+              "CDT", "MST", "MDT", "PST", "PDT", "PT", "JST", "AEST", "AEDT")
 }
 
-ZONE_RE = re.compile(r"(?<![\w+-])(" + "|".join(sorted((z for z in ZONES if z != "Z"), key=len, reverse=True))
+ZONE_RE = re.compile(r"(?<![\w+-])(" + "|".join(sorted((z for z in ZONES if z not in NOT_BARE), key=len, reverse=True))
                      + r")(?![\w])")
 LONG_RE = re.compile(r"\b(" + "|".join(sorted(LONG, key=len, reverse=True)) + r")\b", re.I)
 CITY_TIME_RE = re.compile(r"\b(" + "|".join(sorted(CITY, key=len, reverse=True)) + r")\s+time\b", re.I)
 OFFSET_RE = re.compile(r"\b(?:UTC|GMT)\s?([+-−])\s?(\d{1,2})(?::?(\d{2}))?\b")
+
+
+def offsets(name: str) -> tuple[float, ...]:
+    """The offsets a ZONES name can have: (standard,) or (standard, summer)."""
+    std, dst, _ = ZONES[name]
+    return (std,) if dst is None else (std, dst)
 
 
 def city_rule(offs: tuple[float, ...]) -> str:

@@ -33,7 +33,7 @@ import json
 import re
 from datetime import date
 from . import clock
-from .zones import CHECK_ABBR, CITY, OFFSET_RE, fmt_offsets
+from .zones import CHECK_ABBR, CITY, LONG, LONG_RE, OFFSET_RE, fmt_offsets, offsets
 
 # ---------------------------------------------------------------- time zones
 
@@ -56,8 +56,10 @@ def _zone_offsets(tzid: str) -> tuple | None:
 
 
 def text_zones(text: str) -> list[tuple[str, tuple]]:
-    """Time zones the text names next to a time: "London time", "10:00 PST", "UTC+2"."""
+    """Time zones the text names: "London time", "10:00 PST", "UTC+2", "Pacific Time", "UK time"."""
     out = []
+    for m in LONG_RE.finditer(text or ""):
+        out.append((m.group(1), offsets(LONG[m.group(1).lower()])))
     for m in _CITY_RE.finditer(text or ""):
         out.append((f"{m.group(1)} time", CITY[m.group(1).lower()]))
     for m in _ABBR_RE.finditer(text or ""):
