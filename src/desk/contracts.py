@@ -1,9 +1,9 @@
 """Shared data contracts for Deadline Desk.
 
 Every module talks to every other module through the types in this file.
-Module A (run loop, sources, extract, verify_quote) produces them, module B
-(policy, append-only library, kill switch, limits) and module C (trace,
-replay, monitor, mock LLM) consume or implement them.
+The run loop, readers, extraction and ``verify_quote`` produce them; policy,
+the append-only library, kill switch and limits, and the trace, replay,
+monitor and mock LLM consume or implement them.
 
 Rules that hold for every type here:
 - Plain frozen dataclasses, no I/O, no third-party imports.
@@ -71,7 +71,7 @@ class RecordStatus(_Str):
 
 
 class Action(_Str):
-    """Every action the agent can attempt. Policy (module B) allows or blocks.
+    """Every action the agent can attempt. The policy allows or blocks.
 
     The last five are the irreversible actions from the Guardrails bonus. The
     agent has no tool for them; if anything ever asks for one, policy blocks it
@@ -261,7 +261,7 @@ class RecordVersion(_DictMixin):
     """One immutable version of a record. The library only appends these.
 
     The runner builds a draft with ``version=0`` and ``prev_version=None``; the
-    library (module B) assigns ``version`` (1, 2, ...) and ``prev_version``
+    library assigns ``version`` (1, 2, ...) and ``prev_version``
     and returns the stored copy.
     """
 
@@ -410,7 +410,7 @@ class RunResult(_DictMixin):
 
 @runtime_checkable
 class LLMClient(Protocol):
-    """Module A owns the real client, module C the mock. Both implement this."""
+    """``llm.AnthropicClient`` (the real model) and ``mock_llm.MockLLM`` implement this."""
 
     name: str
 
@@ -419,21 +419,21 @@ class LLMClient(Protocol):
 
 @runtime_checkable
 class TraceSink(Protocol):
-    """Module C. Must assign ``seq`` and persist each event immediately."""
+    """``trace.JsonlTraceSink`` (and ``MemoryTraceSink`` in tests). Must assign ``seq`` and persist each event immediately."""
 
     def emit(self, event: TraceEvent) -> TraceEvent: ...
 
 
 @runtime_checkable
 class Policy(Protocol):
-    """Module B. Default deny: anything not explicitly allowed is blocked."""
+    """``policy.DeskPolicy``. Default deny: anything not explicitly allowed is blocked."""
 
     def check(self, action: Action, target: str = "", **context: Any) -> PolicyDecision: ...
 
 
 @runtime_checkable
 class Library(Protocol):
-    """Module B. Append-only: no method changes or removes a stored version."""
+    """``library.AppendOnlyLibrary``. Append-only: no method changes or removes a stored version."""
 
     def append(self, draft: RecordVersion) -> RecordVersion: ...
     def latest(self, record_id: str) -> RecordVersion | None: ...
@@ -443,14 +443,14 @@ class Library(Protocol):
 
 @runtime_checkable
 class KillSwitch(Protocol):
-    """Module B. Checked by the runner before each step and inside long calls."""
+    """``kill.FileKillSwitch``. Checked by the runner before each step and inside long calls."""
 
     def is_set(self) -> bool: ...
 
 
 @runtime_checkable
 class Limits(Protocol):
-    """Module B. ``charge`` records usage; ``exceeded`` returns a stop reason or None."""
+    """``limits.RunLimits``. ``charge`` records usage; ``exceeded`` returns a stop reason or None."""
 
     def charge(self, steps: int = 0, tokens: int = 0, usd: float = 0.0) -> None: ...
     def exceeded(self) -> str | None: ...

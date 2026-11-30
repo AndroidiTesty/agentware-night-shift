@@ -7,32 +7,32 @@ Every type has `to_dict()` / `from_dict()`; trace and library files are made of 
 
 ```
 SourceSpec list (human config)
-  -> runner (A)          checks KillSwitch + Limits (B) before every step
-  -> Policy.check(FETCH | READ_FILE, target)   (B)   blocked -> TraceEvent(decided, blocked)
-  -> fetch / read_file (A) -> Source (raw + visible text + hidden spans + problems)
-  -> LLMClient.complete(LLMRequest purpose="extract")  (A real client, C mock)
+  -> runner             checks KillSwitch + Limits before every step
+  -> Policy.check(FETCH | READ_FILE, target)         blocked -> TraceEvent(decided, blocked)
+  -> fetch / read_file -> Source (raw + visible text + hidden spans + problems)
+  -> LLMClient.complete(LLMRequest purpose="extract")  (real client or mock)
   -> list[Candidate]   (schema-checked; one repair attempt, then dropped with error)
-  -> verify_quote(Candidate, Source) -> QuoteCheck    (A, deterministic, no LLM)
+  -> verify_quote(Candidate, Source) -> QuoteCheck    (deterministic, no LLM)
   -> regional.review(Candidate, Source): date order, decimal mark, zone offset from the
      source's own signals -> verified, unverified, or disputed with both readings (code)
-  -> RecordVersion draft (version=0) -> Library.append (B) -> stored RecordVersion
-  -> brief.md, deadlines.ics, questions/<run>.md (A)  each via Policy.check(WRITE_OUTPUT)
+  -> RecordVersion draft (version=0) -> Library.append -> stored RecordVersion
+  -> brief.md, deadlines.ics, questions/<run>.md  each via Policy.check(WRITE_OUTPUT)
      (brief and note start with outputs.digest: due in 7 / 30 days; fit.judge marks sources
       against the owner's "fit" limits; regional.flags marks zone not stated and midnight)
   -> RunResult(done | stopped | error)
-Every step above emits TraceEvent(s) to TraceSink.emit (C).
+Every step above emits TraceEvent(s) to TraceSink.emit.
 ```
 
 ## Interfaces (Protocols in contracts.py)
 
 | Protocol | Implemented by | Called by | Notes |
 |---|---|---|---|
-| `LLMClient.complete(LLMRequest) -> LLMResponse` | A: `desk.llm.AnthropicClient`; C: mock / recorded client | runner (A) | mock keys answers on `purpose`, `source_id`, `attempt`; set `recorded=True` |
-| `TraceSink.emit(TraceEvent) -> TraceEvent` | C | everyone | sink assigns `seq`, writes JSONL line at once |
-| `Policy.check(Action, target, **ctx) -> PolicyDecision` | B | runner (A) before every action | default deny; the five `IRREVERSIBLE_ACTIONS` always blocked |
-| `Library.append / latest / history / records` | B | runner (A), brief/ics (A), replay (C) | append-only; runner skips append when `draft.same_fact(latest)` |
-| `KillSwitch.is_set()` | B | runner (A), fetch loop (A) between chunks | set -> RunResult `stopped`, in-flight call traced `cancelled` |
-| `Limits.charge(...)`, `Limits.exceeded()` | B | runner (A) after each step / LLM call | returns stop reason string -> RunResult `stopped` |
+| `LLMClient.complete(LLMRequest) -> LLMResponse` | `desk.llm.AnthropicClient`; `desk.mock_llm.MockLLM` | runner | mock keys answers on `purpose`, `source_id`, `attempt`; set `recorded=True` |
+| `TraceSink.emit(TraceEvent) -> TraceEvent` | `desk.trace.JsonlTraceSink` | everyone | sink assigns `seq`, writes JSONL line at once |
+| `Policy.check(Action, target, **ctx) -> PolicyDecision` | `desk.policy.DeskPolicy` | runner before every action | default deny; the five `IRREVERSIBLE_ACTIONS` always blocked |
+| `Library.append / latest / history / records` | `desk.library.AppendOnlyLibrary` | runner, brief/ics, replay | append-only; runner skips append when `draft.same_fact(latest)` |
+| `KillSwitch.is_set()` | `desk.kill.FileKillSwitch` | runner, fetch loop between chunks | set -> RunResult `stopped`, in-flight call traced `cancelled` |
+| `Limits.charge(...)`, `Limits.exceeded()` | `desk.limits.RunLimits` | runner after each step / LLM call | returns stop reason string -> RunResult `stopped` |
 
 ## Trace event types
 
