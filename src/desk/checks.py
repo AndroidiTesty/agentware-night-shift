@@ -23,6 +23,8 @@
 - ``check_date_shift``: an expected date and the actual one a day apart in a source that
   runs in a zone away from UTC whose sign explains the shift: a date computed in local
   time instead of UTC, a result that depends on the time zone, not a deadline.
+- ``check_hidden_facts``: an amount or a date that only text hidden from the page's readers
+  (by a stylesheet or a ``hidden`` attribute) states; nothing is taken from it.
 
 Each returns problem strings for ``Source.problems``. They carry ids, numbers, field
 names, zone names and host names, never other text of the source.
@@ -557,3 +559,44 @@ def check_date_shift(text: str) -> list[str]:
                    "computed in local time instead of UTC, a result that depends on the time zone; "
                    "not a deadline, nothing stored")
     return out
+
+
+# ---------------------------------------------------------------- facts only hidden text states
+
+# Channels where the reader of the page cannot see the text (not comments, meta or alt text,
+# which are not meant as page content at all).
+_READER_HIDDEN = {"css-hidden", "css-class-hidden", "hidden-attribute"}
+_HID_MONEY = re.compile(r"(?:[£$€]\s?\d[\d,.]*\d|\d[\d,.]*\d?\s?(?:GBP|USD|EUR|CHF|CZK)\b|"
+                        r"(?:GBP|USD|EUR|CHF|CZK)\s?\d[\d,.]*\d?)", re.I)
+_HID_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{4}\b|"
+                       r"\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{4}\b|"
+                       r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}\b",
+                       re.I)
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"\s+", "", s or "").lower()
+
+
+def check_hidden_facts(text: str, hidden) -> list[str]:
+    """An amount or a date that only a part of the page hidden from its readers states.
+
+    The visible page is what the publisher shows; text hidden by a stylesheet or a ``hidden``
+    attribute that names a fee or a date the visible page does not name is either a leftover or
+    a plant. Desk takes nothing from it (extraction reads the visible text only) and says so, so
+    the owner can ask the publisher which is current."""
+    vis = _squash(text)
+    out: list[str] = []
+    for span in hidden or ():
+        if getattr(span, "channel", "") not in _READER_HIDDEN:
+            continue
+        facts = [("amount", m.group(0).strip()) for m in _HID_MONEY.finditer(span.text)]
+        facts += [("date", m.group(0).strip()) for m in _HID_DATE.finditer(span.text)]
+        new = [(k, v) for k, v in dict.fromkeys(facts) if _squash(v) not in vis]
+        if not new:
+            continue
+        said = ", ".join(f"{k} {v}" for k, v in new[:4])
+        out.append(f"hidden text: a part of the page hidden from readers ({span.channel}) states {said}, "
+                   "which the visible page does not; nothing was taken from it; ask the publisher "
+                   "which is current")
+    return out[:5]

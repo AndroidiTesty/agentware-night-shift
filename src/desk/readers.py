@@ -563,7 +563,8 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
                 problems += check_csv(raw)
             elif media_type == "ics":
                 problems += check_ics(raw)
-    from .checks import check_date_shift, check_install_scripts, check_tables, check_transcript_gaps
+    from .checks import (check_date_shift, check_hidden_facts, check_install_scripts, check_tables,
+                         check_transcript_gaps)
     from .consistency import check as check_sums
     from .tables import find_tables
     tables = find_tables(text, raw, media_type)  # found once, read by both checks
@@ -572,6 +573,7 @@ def build_source(source_id: str, origin: str, data: bytes, media_type: str,
     problems += check_install_scripts(text)
     problems += check_transcript_gaps(text)
     problems += check_date_shift(text)
+    problems += check_hidden_facts(text, hidden)
     zw = len(ZERO_WIDTH.findall(raw))
     if zw:
         hidden.append(HiddenSpan("zero-width", f"{zw} zero-width characters"))
