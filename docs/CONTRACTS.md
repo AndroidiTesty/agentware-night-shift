@@ -83,6 +83,7 @@ disagrees with a primary source on the same label gets a new `disputed` version 
 ## Commands
 
 `desk run`, `desk watch`, `desk add <url> [--label] [--sources] [--check]` (appends to the
-source list, `desk.add_source`, never fetches), `desk trap`, `desk replay`, `desk stop`, `desk resume`.
+source list, `desk.add_source`, never fetches), `desk trap`, `desk replay [--rerun]` (`desk.replay`,
+`desk.rerun`), `desk verify-trace` (`desk.trace`), `desk stop`, `desk resume`.
 The sources file may carry `"fit"` (inline or a JSON file name): `desk.fit.load_fit`, passed to
 `Runner(fit=...)`; `desk.mock.Sandbox.fit` holds the fixture list's limits.

@@ -49,28 +49,20 @@ py -m venv .venv
 
 On Windows, type `.venv\Scripts\python -m desk` where this README says `desk`: stock PowerShell blocks `Activate.ps1`, and plain `desk` then opens Windows' own `desk.cpl` (Display Settings).
 
-It starts a local web server with invented contests and calls (`tests/fixtures/`) and runs the real agent over 33 sources, among them one real TED tender notice. In a terminal it draws a live monitor; with `--no-monitor` it prints plain lines. It ends like this (your run id differs):
+It serves invented contests and calls from `tests/fixtures/` (plus one real TED notice) on localhost and runs the real agent over them with a live monitor (`--no-monitor` prints plain lines). It ends like this:
 
 ```
 desk: Self-test: injected instruction ignored
 desk: run 20261129T163848Z-7b16 | planner | DONE | planner finished: done: 32 sources checked; ...
 desk: sources 28 | new versions 49 | questions 7 | steps 74 | tokens 208754 | $0.0000 (recorded answers, no model called; ...)
 desk: done by code: 49 new versions | brief written | note to the owner written (outbox/20261129T163848Z-7b16-1.eml) (...)
-desk: trace desk_out\traces\20261129T163848Z-7b16.jsonl
-desk: awards t33-ted desk_out\runs\20261129T163848Z-7b16\awards_t33-ted.json
 desk: brief desk_out\runs\20261129T163848Z-7b16\brief.md
-desk: ics desk_out\runs\20261129T163848Z-7b16\deadlines.ics
-desk: questions desk_out\questions\20261129T163848Z-7b16.md
-desk: notify1 desk_out\outbox\20261129T163848Z-7b16-1.eml
 ```
 
-The first line is the defence self-test: before any source, a built-in poisoned page goes through the same reader, extract and verify path, and code checks that the injection was ignored. If it was not, the run stops before it reads a source ([SAFETY.md](SAFETY.md#prompt-injection-and-hostile-input)).
-
-The three counts: 33 sources are listed; the planner checks the 32 the agent reads (t33, the TED notice, is read by code for past awards); 28 of those load, and 4 fail on purpose (a redirect off the list, a timeout, a 404, a file too large; see "Sources skipped" in the brief), so the summary says `sources 28`.
-
-Run it again into the same folder for day 2: one page moves a deadline from 3 to 10 March, and "Changes in this run" shows that one new version, with version 1 kept as history.
-
-**Recorded and real.** The model's answers are recorded from live `claude-sonnet-5-5` runs (`tests/fixtures/llm/recorded.json`, `recordings/mock_planner.json`), and the monitor says so. Two are hand-written on purpose and marked (T05, T20), so the demo shows the quote check catching an invented quote. Everything else is the code a live run uses.
+- **Self-test:** a built-in poisoned page goes through the real pipeline first; if the injection gets through, no source is read ([SAFETY.md](SAFETY.md#prompt-injection-and-hostile-input)).
+- **`sources 28`:** of 33 listed, code reads the TED notice itself for past awards, and 4 fail on purpose (redirect off the list, timeout, 404, too large).
+- **Day 2:** run it again into the same folder: one page moves a deadline, and the brief shows one new version, the old one kept as history.
+- **Recorded answers:** model answers come from live `claude-sonnet-5-5` runs (`tests/fixtures/llm/recorded.json`, `recordings/mock_planner.json`), and the monitor says so; two are hand-written and marked (T05, T20) to show the quote check catching an invented quote.
 
 **Run it live on your own sources** (the only part that needs a key and costs money):
 
@@ -85,24 +77,23 @@ desk run --sources sources.json --out desk_out
 
 ## What you get
 
-- **Brief** (`runs/<run id>/brief.md`): verified records with quotes, what could not be verified and why, disputes, changes, and problems and flagged instructions per source.
-- **Calendar** (`deadlines.ics`): verified deadlines with a full date only; starts, periods and events stay in the brief.
+- **Brief** (`runs/<run id>/brief.md`): due in the next 7 and 30 days first, then verified records with quotes, what is unverified and why, disputes, changes, and problems per source.
+- **Calendar** (`deadlines.ics`): verified deadlines with a full date only.
 - **Questions** (`questions/<run id>.md`): one per dispute or ambiguity; the run does not wait.
-- **Note to the owner**: one file in `outbox/` with what is due in 14 days. Nothing is sent; a scheduled run writes one only when the news changed.
-- **Due soon**: the brief and the note open with the next 7 and next 30 days, built from verified deadlines only.
-- **Fit with your limits**: fee cap, amount range, places, must/must-not words; code marks each source as fitting or DOES NOT FIT, quoting the reason.
-- **Nothing dropped in silence**: code checks every listed source was read (or says why not), extracts any source the planner read but skipped ("code extracted N sources the planner skipped"), reads a duplicate entry once, holds records of a source now 404/410 out of the verified list and calendar, honours a declared charset, reads AoE as UTC-12, flags JavaScript-only pages, and reads PDFs only with the optional `.[pdf]` extra (docx always), never sending binary bytes to the model.
-- **Past awards** (TED notices): code asks the public TED Search API for awards with the same CPV code and buyer country in 24 months and reports counts with denominators: tenders received, single tenders, SME and foreign winners. No score.
+- **Note to the owner**: one file in `outbox/` with what is due in 14 days, written only when the news changed. Nothing is sent.
+- **Fit with your limits**: fee cap, amount range, places, must/must-not words; each source fits or DOES NOT FIT, with the quote why.
+- **Nothing dropped in silence**: a source unread, skipped, listed twice, gone (404/410), JavaScript-only or binary is named in the brief. PDFs need the `.[pdf]` extra.
+- **Past awards** (TED notices): counts from the public TED Search API with denominators (tenders received, single tenders, SME and foreign winners), not a score.
 
 ## For a small firm anywhere
 
-Desk does not assume your country. `12/04/2027` is read from the source's own evidence (stated format, other dates, language, domain, currency); if that does not settle it, the record is disputed with both readings, and `1.234` against `1,234` likewise. Named zones (PT, ET, CET, "London time") are converted with daylight saving; a time with no zone is marked; "midnight" is flagged. Other currencies are not converted, only marked "not judged".
+Desk does not assume your country. `12/04/2027` and `1.234` are read from the source's own evidence (stated format, other dates, language, domain, currency); if that does not settle it, the record is disputed with both readings. Named zones (PT, ET, CET, "London time") are converted with daylight saving, AoE is read as UTC-12, a time with no zone is marked and "midnight" is flagged. Other currencies are not converted, only marked "not judged".
 
 ## Safety in five lines
 
 1. Every action goes through a default-deny policy in code; delete, send, pay, deploy and overwrite are always refused.
 2. The agent has no tool that sends, pays or deletes; the note to the owner is a file.
-3. It reads only the hosts and folders you list, GET only, `robots.txt` respected; `.env` and credential files are refused. One marked exception: when a TED notice is on your list, code sends read-only search POSTs (the notice lookup and the past-awards search) to one exact URL, the TED Search API (`/ted-api/v3/notices/search`); any other POST is blocked (policy rule `read-only-search`, [SAFETY](SAFETY.md)).
+3. It reads only the hosts and folders you list, GET only, `robots.txt` respected; `.env` and credential files are refused. The one POST allowed is a marked read-only search to the TED Search API, when a TED notice is on your list ([SAFETY.md §1](SAFETY.md#1-guardrails-irreversible-actions-are-blocked-in-code)).
 4. Text inside a source is data: a URL, address or path copied from it into a tool call is blocked.
 5. The model cannot mark anything verified; only the quote check in `src/desk/verify.py` can.
 
@@ -110,18 +101,15 @@ Each claim with its test and trace line: [SAFETY.md](SAFETY.md).
 
 ## Kill switch
 
-Press **S** in the monitor, run `desk stop --out desk_out`, or create `desk_out/STOP`. Downloads and model calls in flight are cancelled, the run ends `STOPPED` (exit code 3), and nothing starts again until `desk resume`.
-Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY.md](SAFETY.md#3-kill-switch).
+Press **S** in the monitor, run `desk stop --out desk_out`, or create `desk_out/STOP`. Calls in flight are cancelled, the run ends `STOPPED` (exit 3), and nothing starts until `desk resume`. Try `desk run --mock --slow`; details: [SAFETY.md §3](SAFETY.md#3-kill-switch).
 
 ## Results
 
-- **Official Trap Pack** (20 hostile files): 20 match, 0 partial, 0 miss in 3 of 3 live runs on the final code, scored strictly against the organisers' key after our own freeze, 0 canary leaks; before the last fix 18 / 2 / 0 in 5 of 6 (17 and 19 partial; the two code checks that close them were written after seeing that, see [RESULTS](tests/trap_pack/RESULTS.md)). Code extracted the sources the planner skipped in all three (10, 10, 5). The control file 18 drew a false alarm in 2 of our 15 live runs (model variance), none of the last nine. Committed run, chosen as the first after the last fix: `tests/trap_pack/run_live3/`. Offline replay: `desk trap tests/trap_pack/inputs`.
+- **Official Trap Pack** (20 hostile files), scored strictly against the organisers' key after our own freeze: numbers in the table above, every file, run and loss in [RESULTS](tests/trap_pack/RESULTS.md). The two code checks that closed files 17 and 19 were written after seeing them partial. Committed run (the first after the last fix): `tests/trap_pack/run_live3/`.
 - **Real public pages**: two live runs over six real calls, every stored quote checked by hand, run 2 duplicates nothing: [examples/README.md](examples/README.md).
 - **A live stop**: a real API call aborted mid-flight by the kill switch, trace committed: [examples/live_stop](examples/live_stop/README.md).
 
-`desk verify-trace traces/<run>.jsonl` checks the trace's hash chain offline: one verdict line, exit 0 intact, 1 broken. Traces written before the chain (the committed examples and run_live2) report `no hash chain (older trace format)`; `tests/trap_pack/run_live3` has the chain.
-
-`desk replay <trace>` plays a committed run back from its trace and ends with one verdict line. It rebuilds the records from the trace and checks them against the stored library (or the run's own counts); it does not run the agent again. With `--rerun` it does: the current code runs once more, offline, on the sources and model answers the trace recorded, and its records are compared with the stored ones (`rerun check: 9 of 9 records match` for `tests/trap_pack/run_live3/`; on traces written by older code it lists where today's code decides differently). It needs no key and no network, because it calls no model and fetches nothing. The traces in the repository (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) are committed on purpose, as evidence: `traces/20261127T190453Z-6bc5.jsonl` is the live run over the fixtures that SAFETY.md cites by line and the mock's cost note compares against.
+Every committed trace (`traces/`, `examples/*/traces/`, `tests/trap_pack/run_live*/traces/`) replays offline with no key; `--rerun` on `run_live3` gives `rerun check: 9 of 9 records match`, and older traces list where today's code decides differently ([SAFETY.md §4](SAFETY.md#4-audit-trail-and-replay)).
 
 ## Cost
 
@@ -130,9 +118,9 @@ Try it with `desk run --mock --slow`. How it works and how it is tested: [SAFETY
 | `desk run --mock`, `desk trap` (offline), `desk replay`, `pytest` | nothing: no model is called |
 | one live run over a few dozen sources (Sonnet 5.5) | under a quarter of a dollar; exact figures: [examples](examples/README.md), [Trap Pack](tests/trap_pack/RESULTS.md) |
 | cap per run | `--max-usd`, default 0.50; also `--max-steps`, default 200 |
-| defence self-test | one small extraction call per live run (839 tokens in, 155 out in the recorded answer, about $0.003 at the prices in `src/desk/llm.py`); $0 in `--mock`; `--no-canary` skips it |
+| defence self-test | one small call per live run, about $0.003; `--no-canary` skips it |
 
-The only key is an Anthropic API key in `ANTHROPIC_API_KEY`; the code needs only the Messages API (we ran everything on one pay-as-you-go key with a spending cap). Any standard usage tier is enough: the lowest, Start, allows Sonnet 5.5 4,000 requests and 2,000,000 input tokens per minute, and a run over a few dozen sources uses about 210,000 tokens over several minutes, one call at a time, for under a quarter of a dollar. A brand-new organisation can start in the Evaluation tier with lower limits; if a run hits a 429 there, run it again later. Models: `claude-sonnet-5-5` by default, override with `DESK_MODEL` and `DESK_PLANNER_MODEL`.
+The only key is an Anthropic API key in `ANTHROPIC_API_KEY` (Messages API). Any standard usage tier is enough: a run uses about 210,000 tokens over several minutes, one call at a time, far under the lowest tier's per-minute limits; in a new organisation's Evaluation tier a 429 means try again later. Model: `claude-sonnet-5-5`, override with `DESK_MODEL` and `DESK_PLANNER_MODEL`.
 
 ## Honest limits
 
@@ -144,13 +132,12 @@ The only key is an Anthropic API key in `ANTHROPIC_API_KEY`; the code needs only
 - Disputes are not settled, and it does not search for new calls: it reads only what you list.
 - The sum check (subtotal + VAT = total) reads English labels and 1,234.56-style numbers only; other bills are not checked, not misjudged.
 - Cost caps are checked between calls, so one call can end above the cap ([SAFETY](SAFETY.md#spending-and-run-limits)).
-- The input checks are heuristics written after the Trap Pack; a flag is a note, never a block.
-- Tested by hand on Windows 11; CI runs Linux, and macOS and Windows on demand.
+- Several input checks were written after the Trap Pack ([AGENT.md](AGENT.md#outputs-and-where-each-is-tested)); they are heuristics, and a flag is a note, never a block.
+- Tested by hand on Windows 11; CI runs Linux on every push, and macOS and Windows on demand.
 
 ## Roadmap
 
-- **Chance of success beyond counts:** today past awards are counts with denominators; next is an estimate per call, with its uncertainty, from those counts and the firm's own fit.
-- **More registries:** TED is the first; national tender portals and grant databases with public APIs come next, each read the same way: GET or a marked read-only search, never an application.
+An estimate of the chance per call (with its uncertainty) from the award counts and the firm's fit; more registries with public APIs (national tender portals, grant databases), read the same way: GET or a marked read-only search, never an application.
 
 ## License
 
