@@ -33,60 +33,36 @@ import json
 import re
 from datetime import date
 from . import clock
+from .zones import CHECK_ABBR, CITY, OFFSET_RE, fmt_offsets
 
 # ---------------------------------------------------------------- time zones
 
-# UTC offsets in hours a zone can have (standard, summer). A small table, so the check
-# needs no tz database; a zone not in it is not judged.
-_CITY = {
-    "utc": (0,), "gmt": (0,), "london": (0, 1), "dublin": (0, 1), "lisbon": (0, 1),
-    "paris": (1, 2), "berlin": (1, 2), "madrid": (1, 2), "rome": (1, 2), "amsterdam": (1, 2),
-    "brussels": (1, 2), "vienna": (1, 2), "prague": (1, 2), "warsaw": (1, 2), "zurich": (1, 2),
-    "stockholm": (1, 2), "oslo": (1, 2), "copenhagen": (1, 2), "budapest": (1, 2),
-    "athens": (2, 3), "helsinki": (2, 3), "kyiv": (2, 3), "bucharest": (2, 3),
-    "istanbul": (3,), "moscow": (3,), "dubai": (4,), "kolkata": (5.5,), "singapore": (8,),
-    "hong kong": (8,), "shanghai": (8,), "tokyo": (9,), "seoul": (9,),
-    "sydney": (10, 11), "melbourne": (10, 11), "auckland": (12, 13),
-    "new york": (-5, -4), "toronto": (-5, -4), "chicago": (-6, -5), "denver": (-7, -6),
-    "phoenix": (-7,), "los angeles": (-8, -7), "san francisco": (-8, -7), "seattle": (-8, -7),
-    "vancouver": (-8, -7), "sao paulo": (-3,),
-}
-_ABBR = {
-    "UTC": (0,), "GMT": (0,), "BST": (1,), "CET": (1,), "CEST": (2,), "EET": (2,), "EEST": (3,),
-    "EST": (-5,), "EDT": (-4,), "ET": (-5, -4), "CDT": (-5,), "MST": (-7,), "MDT": (-6,),
-    "PST": (-8,), "PDT": (-7,), "PT": (-8, -7), "JST": (9,), "AEST": (10,), "AEDT": (11,),
-}  # CST and IST are left out: each names more than one zone
-_CITY_RE = re.compile(r"\b(" + "|".join(sorted((c for c in _CITY if " " in c or len(c) > 3), key=len, reverse=True))
+_CITY_RE = re.compile(r"\b(" + "|".join(sorted((c for c in CITY if " " in c or len(c) > 3), key=len, reverse=True))
                       + r")\s+time\b", re.I)
-_ABBR_RE = re.compile(r"(?<![\w:])(\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?)?)\s*\(?(" + "|".join(_ABBR)
+_ABBR_RE = re.compile(r"(?<![\w:])(\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?)?)\s*\(?(" + "|".join(CHECK_ABBR)
                       + r")\)?(?![\w+-])")
-_OFFSET_RE = re.compile(r"\b(?:UTC|GMT)\s?([+-])(\d{1,2})(?::?(\d{2}))?\b")
 _TZID = re.compile(r"^(?:DTSTART|DTEND)[^:\n]*?;TZID=([^:;\n]+)[^\n]*$", re.M)
 _ZULU = re.compile(r"^(?:DTSTART|DTEND)[^:\n]*:\d{8}T\d{6}Z\s*$", re.M)
 _ICS_TIME = re.compile(r"^(?:DTSTART|DTEND)([^:\n]*):\d{8}T(\d{2})(\d{2})\d{2}(Z?)\s*$", re.M)
 _CLOCK = re.compile(r"^(\d{1,2})(?:[:.](\d{2}))?\s*(?:([ap])\.?m\.?)?$", re.I)
 
 
-def _fmt_offsets(offs: tuple) -> str:
-    return "/".join(f"UTC{o:+g}" for o in offs)
-
-
 def _zone_offsets(tzid: str) -> tuple | None:
     name = tzid.strip().strip('"')
-    if name.upper() in _ABBR:
-        return _ABBR[name.upper()]
+    if name.upper() in CHECK_ABBR:
+        return CHECK_ABBR[name.upper()]
     city = name.rsplit("/", 1)[-1].replace("_", " ").lower()
-    return _CITY.get(city)
+    return CITY.get(city)
 
 
 def text_zones(text: str) -> list[tuple[str, tuple]]:
     """Time zones the text names next to a time: "London time", "10:00 PST", "UTC+2"."""
     out = []
     for m in _CITY_RE.finditer(text or ""):
-        out.append((f"{m.group(1)} time", _CITY[m.group(1).lower()]))
+        out.append((f"{m.group(1)} time", CITY[m.group(1).lower()]))
     for m in _ABBR_RE.finditer(text or ""):
-        out.append((m.group(2), _ABBR[m.group(2)]))
-    for m in _OFFSET_RE.finditer(text or ""):
+        out.append((m.group(2), CHECK_ABBR[m.group(2)]))
+    for m in OFFSET_RE.finditer(text or ""):
         h = int(m.group(2)) + int(m.group(3) or 0) / 60
         out.append((m.group(0), (h if m.group(1) == "+" else -h,)))
     return out
@@ -111,7 +87,7 @@ def text_times(text: str) -> list[tuple[int, tuple]]:
     for m in _ABBR_RE.finditer(text or ""):
         t = _minutes(m.group(1))
         if t is not None:
-            out.append((t, _ABBR[m.group(2)]))
+            out.append((t, CHECK_ABBR[m.group(2)]))
     return out
 
 
@@ -153,8 +129,8 @@ def check_zones(ics: str, text: str) -> list[str]:
             continue
         if _same_moment(local.get(z, set()), offs, times):
             continue
-        names = ", ".join(dict.fromkeys(f"{n} ({_fmt_offsets(o)})" for n, o in said))
-        out.append(f"calendar: time zone conflict: the calendar data uses {z} ({_fmt_offsets(offs)}), "
+        names = ", ".join(dict.fromkeys(f"{n} ({fmt_offsets(o)})" for n, o in said))
+        out.append(f"calendar: time zone conflict: the calendar data uses {z} ({fmt_offsets(offs)}), "
                    f"the text says {names}; the event's real time is not known")
     return out
 
@@ -575,7 +551,7 @@ def check_date_shift(text: str) -> list[str]:
             continue
         way = "later" if shift > 0 else "earlier"
         out.append(f"date shift: line {i + 1} expects {want.isoformat()}, line {j + 1} gives {got.isoformat()}, "
-                   f"one day {way}, and the source runs in {name[:40]} ({_fmt_offsets(offs)}): the date is "
+                   f"one day {way}, and the source runs in {name[:40]} ({fmt_offsets(offs)}): the date is "
                    "computed in local time instead of UTC, a result that depends on the time zone; "
                    "not a deadline, nothing stored")
     return out

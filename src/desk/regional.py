@@ -34,9 +34,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from .checks import _CITY
 from .contracts import Alternative, Candidate, FieldKind, RecordVersion, Source
 from .verify import _NUMBER, normalize, number_readings, parse_deadline
+from .zones import (CITY, CITY_TIME_RE, LONG, LONG_RE, OFFSET_RE, ZONE_RE, ZONES, city_rule, eu_dst,
+                    fmt_offset, us_dst)
 
 # ---------------------------------------------------------------- signals
 
@@ -234,63 +235,6 @@ def _fmt_num(x: float) -> str:
 
 # ---------------------------------------------------------------- time zones
 
-def _nth_sunday(year: int, month: int, n: int) -> date:
-    d = date(year, month, 1)
-    d += timedelta(days=(6 - d.weekday()) % 7)
-    return d + timedelta(weeks=n - 1)
-
-
-def _last_sunday(year: int, month: int) -> date:
-    d = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
-    return d - timedelta(days=(d.weekday() + 1) % 7)
-
-
-def _us_dst(local: datetime) -> bool:
-    """US daylight saving: second Sunday of March 02:00 to first Sunday of November 02:00."""
-    start = datetime.combine(_nth_sunday(local.year, 3, 2), datetime.min.time()).replace(hour=2)
-    end = datetime.combine(_nth_sunday(local.year, 11, 1), datetime.min.time()).replace(hour=2)
-    return start <= local.replace(tzinfo=None) < end
-
-
-def _eu_dst(local: datetime, std: float) -> bool:
-    """EU summer time: last Sunday of March to last Sunday of October, 01:00 UTC."""
-    utc = local.replace(tzinfo=None) - timedelta(hours=std)
-    start = datetime.combine(_last_sunday(local.year, 3), datetime.min.time()).replace(hour=1)
-    end = datetime.combine(_last_sunday(local.year, 10), datetime.min.time()).replace(hour=1)
-    return start <= utc < end
-
-
-# name -> (standard offset, summer offset or None, rule)
-_ZONES: dict[str, tuple[float, float | None, str]] = {
-    "PT": (-8, -7, "us"), "PST": (-8, None, ""), "PDT": (-7, None, ""),
-    "MT": (-7, -6, "us"), "MST": (-7, None, ""), "MDT": (-6, None, ""),
-    "CT": (-6, -5, "us"), "CDT": (-5, None, ""),
-    "ET": (-5, -4, "us"), "EST": (-5, None, ""), "EDT": (-4, None, ""),
-    "UTC": (0, None, ""), "GMT": (0, None, ""), "Z": (0, None, ""),
-    "BST": (1, None, ""), "WET": (0, 1, "eu"), "WEST": (1, None, ""),
-    "CET": (1, None, ""), "CEST": (2, None, ""), "EET": (2, None, ""), "EEST": (3, None, ""),
-    "JST": (9, None, ""), "KST": (9, None, ""), "SGT": (8, None, ""), "HKT": (8, None, ""),
-    "AEST": (10, None, ""), "AEDT": (11, None, ""), "NZST": (12, None, ""), "NZDT": (13, None, ""),
-    # "Anywhere on Earth": the last place on Earth where the day has not ended (UTC-12),
-    # the usual zone of calls for papers and many grant calls
-    "AoE": (-12, None, ""), "AOE": (-12, None, ""),
-}
-_LONG = {
-    "pacific time": "PT", "pacific standard time": "PST", "pacific daylight time": "PDT",
-    "mountain time": "MT", "mountain standard time": "MST", "mountain daylight time": "MDT",
-    "central time": "CT", "central daylight time": "CDT",
-    "eastern time": "ET", "eastern standard time": "EST", "eastern daylight time": "EDT",
-    "central european time": "CET", "central european summer time": "CEST",
-    "coordinated universal time": "UTC", "greenwich mean time": "GMT",
-    "anywhere on earth": "AoE", "anywhere-on-earth": "AoE",
-}
-_ZONE_RE = re.compile(r"(?<![\w+-])(" + "|".join(sorted((z for z in _ZONES if z != "Z"), key=len, reverse=True))
-                      + r")(?![\w])")
-_LONG_RE = re.compile(r"\b(" + "|".join(sorted(_LONG, key=len, reverse=True)) + r")\b", re.I)
-_CITY_RE = re.compile(r"\b(" + "|".join(sorted(_CITY, key=len, reverse=True)) + r")\s+time\b", re.I)
-_OFFSET_RE = re.compile(r"\b(?:UTC|GMT)\s?([+-−])\s?(\d{1,2})(?::?(\d{2}))?\b")
-
-
 @dataclass(frozen=True)
 class Zone:
     name: str           # as written: "PT", "London time", "UTC+2"
@@ -303,9 +247,9 @@ class Zone:
         if self.dst is None:
             return self.std
         if self.rule == "us":
-            return self.dst if _us_dst(local) else self.std
+            return self.dst if us_dst(local) else self.std
         if self.rule == "eu":
-            return self.dst if _eu_dst(local, self.std) else self.std
+            return self.dst if eu_dst(local, self.std) else self.std
         return None
 
 
@@ -313,26 +257,22 @@ def zones_in(text: str) -> list[Zone]:
     """Time zones a text names: "5 pm PT", "Pacific Time", "London time", "UTC+2"."""
     out: list[Zone] = []
     t = text or ""
-    for m in _LONG_RE.finditer(t):
-        std, dst, rule = _ZONES[_LONG[m.group(1).lower()]]
+    for m in LONG_RE.finditer(t):
+        std, dst, rule = ZONES[LONG[m.group(1).lower()]]
         out.append(Zone(m.group(1), std, dst, rule))
-    for m in _OFFSET_RE.finditer(t):
+    for m in OFFSET_RE.finditer(t):
         h = int(m.group(2)) + int(m.group(3) or 0) / 60
         out.append(Zone(m.group(0), h if m.group(1) == "+" else -h))
-    for m in _ZONE_RE.finditer(t):
-        if _OFFSET_RE.match(t, m.start()):
+    for m in ZONE_RE.finditer(t):
+        if OFFSET_RE.match(t, m.start()):
             continue
-        std, dst, rule = _ZONES[m.group(1)]
+        std, dst, rule = ZONES[m.group(1)]
         out.append(Zone(m.group(1), std, dst, rule))
-    for m in _CITY_RE.finditer(t):
-        offs = _CITY[m.group(1).lower()]
-        rule = "" if len(offs) == 1 else ("us" if offs[0] < 0 else "eu" if offs[0] <= 3 else "")
+    for m in CITY_TIME_RE.finditer(t):
+        offs = CITY[m.group(1).lower()]
+        rule = city_rule(offs)
         out.append(Zone(f"{m.group(1)} time", offs[0], offs[1] if len(offs) > 1 else None, rule))
     return out
-
-
-def _fmt_off(h: float) -> str:
-    return "UTC" if h == 0 else f"UTC{h:+g}"
 
 
 def _when(value: str | None):
@@ -359,7 +299,7 @@ def to_utc(v: RecordVersion, text: str | None = None) -> tuple[datetime | None, 
         off = z.offset_on(w)
         if off is not None:
             utc = (w - timedelta(hours=off)).replace(tzinfo=timezone.utc)
-            return utc, f"{z.name} is {_fmt_off(off)} on that day"
+            return utc, f"{z.name} is {fmt_offset(off)} on that day"
     return None, "time zone not stated"
 
 
@@ -446,8 +386,8 @@ def _review_zone(c: Candidate, src: Source) -> Review:
     if not known or any(abs(o - have) < 1e-6 for _, o in known):
         return Review()
     z, o = known[0]
-    return Review(problem=(f"value not in quote: time zone ({z.name} is {_fmt_off(o)} on "
-                           f"{w.date().isoformat()}; the value says {_fmt_off(have)})"))
+    return Review(problem=(f"value not in quote: time zone ({z.name} is {fmt_offset(o)} on "
+                           f"{w.date().isoformat()}; the value says {fmt_offset(have)})"))
 
 
 def _review_amount(c: Candidate, src: Source) -> Review:
