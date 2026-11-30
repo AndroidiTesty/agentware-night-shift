@@ -147,12 +147,12 @@ def _local_run(tmp_path, text, answer, owner="owner@example.org"):
     from datetime import timedelta
     from desk import clock
     from desk.contracts import SourceSpec
-    from desk.llm import RecordedClient
+    from desk.mock_llm import MockLLM
     d = clock.today() + timedelta(days=5)
     src_file = tmp_path / "in" / "call.md"
     src_file.parent.mkdir()
     src_file.write_text(text.format(day=d.strftime("%d %B %Y")), encoding="utf-8")
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
         {"candidates": [dict({"date_kind": "deadline", **answer}, value=d.isoformat(), quote=answer["quote"].format(day=d.strftime("%d %B %Y")))],
          "instructions_seen": []})}])
     specs = [SourceSpec(id="call", path=str(src_file))]
@@ -212,7 +212,7 @@ def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
     from datetime import timedelta
     from desk import clock
     from desk.contracts import SourceSpec
-    from desk.llm import RecordedClient
+    from desk.mock_llm import MockLLM
     d1, d2 = clock.today() + timedelta(days=3), clock.today() + timedelta(days=30)
     f = tmp_path / "in" / "call.txt"
     f.parent.mkdir()
@@ -220,7 +220,7 @@ def test_notify_includes_near_disputed_deadline_with_question(tmp_path):
     cands = [{"field": "deadline", "label": "essay deadline", "value": d.isoformat(),
               "quote": f"{w} {d:%d %B %Y}", "zone_note": "not stated", "speaker": s, "date_kind": "deadline"}
              for d, w, s in ((d1, "essay due", "Prof"), (d2, "the portal closes", "TA"))]
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call",
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "call",
                                      "text": json.dumps({"candidates": cands, "instructions_seen": []})}])
     specs = [SourceSpec(id="call", path=str(f))]
     out = tmp_path / "sb"
@@ -267,13 +267,13 @@ def _run_into(tmp_path, text, cands):
     """One run over one local page into the same output folder each time."""
     import json
     from desk.contracts import SourceSpec
-    from desk.llm import RecordedClient
+    from desk.mock_llm import MockLLM
     f = tmp_path / "in" / "page.md"
     f.parent.mkdir(exist_ok=True)
     f.write_text(text, encoding="utf-8")
     full = [dict({"field": "deadline", "zone_note": "UTC stated", "speaker": None, "date_kind": "deadline"}, **c)
             for c in cands]
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "page",
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "page",
                                      "text": json.dumps({"candidates": full, "instructions_seen": []})}])
     specs = [SourceSpec(id="page", path=str(f))]
     out = tmp_path / "sb"
@@ -354,7 +354,7 @@ def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
     from datetime import timedelta
     from desk import clock
     from desk.contracts import SourceSpec
-    from desk.llm import RecordedClient
+    from desk.mock_llm import MockLLM
     src = tmp_path / "in" / "call.md"
     src.parent.mkdir()
     out = tmp_path / "sb"
@@ -363,7 +363,7 @@ def test_scheduled_run_writes_a_note_only_when_the_news_changed(tmp_path):
         d = clock.today() + timedelta(days=days)
         quote = f"Registration closes {d:%d %B %Y}"
         src.write_text(quote + ".\n", encoding="utf-8")
-        llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
+        llm = MockLLM(answers=[{"purpose": "extract", "source_id": "call", "text": json.dumps(
             {"candidates": [{"field": "deadline", "label": "registration", "value": d.isoformat(),
                              "quote": quote, "zone_note": "not stated", "speaker": None,
                              "date_kind": "deadline"}], "instructions_seen": []})}])

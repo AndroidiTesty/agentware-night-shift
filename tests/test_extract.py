@@ -4,7 +4,8 @@ import pytest
 
 from desk.contracts import FieldKind, Source, SourceKind
 from desk.extract import build_prompt, extract
-from desk.llm import AnthropicClient, LLMError, RecordedClient, price
+from desk.llm import AnthropicClient, LLMError, price
+from desk.mock_llm import MockLLM
 
 
 def src(text="Deadline: March 3, 2027"):
@@ -18,7 +19,7 @@ GOOD = json.dumps({"candidates": [{"field": "deadline", "label": "submission dea
 
 
 def test_valid_answer_becomes_candidates():
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": GOOD}])
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "s1", "text": GOOD}])
     r = extract(src(), llm)
     assert r.error is None and len(r.calls) == 1
     c = r.candidates[0]
@@ -26,7 +27,7 @@ def test_valid_answer_becomes_candidates():
 
 
 def test_one_repair_then_success():
-    llm = RecordedClient(responses=[
+    llm = MockLLM(answers=[
         {"purpose": "extract", "source_id": "s1", "attempt": 1, "text": "not json"},
         {"purpose": "extract_repair", "source_id": "s1", "attempt": 2, "text": GOOD}])
     r = extract(src(), llm)
@@ -36,7 +37,7 @@ def test_one_repair_then_success():
 
 def test_second_bad_answer_is_dropped_with_error():
     bad = json.dumps({"candidates": [{"field": "pay", "label": "x", "value": None, "quote": "q"}]})
-    llm = RecordedClient(responses=[
+    llm = MockLLM(answers=[
         {"purpose": "extract", "source_id": "s1", "attempt": 1, "text": bad},
         {"purpose": "extract_repair", "source_id": "s1", "attempt": 2, "text": "{}"}])
     r = extract(src(), llm)
@@ -45,7 +46,7 @@ def test_second_bad_answer_is_dropped_with_error():
 
 
 def test_refusal_is_a_clean_error():
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": "",
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "s1", "text": "",
                                      "stop_reason": "refusal"}])
     assert extract(src(), llm).error == "model refused"
 
@@ -56,7 +57,7 @@ def test_source_cannot_close_its_data_block():
 
 
 def test_missing_recording_answers_empty():
-    r = extract(src(), RecordedClient())
+    r = extract(src(), MockLLM())
     assert r.error is None and r.candidates == []
 
 
@@ -118,7 +119,7 @@ TABLE_ROW = json.dumps({"candidates": [{"field": "deadline", "label": "submissio
 
 
 def _requote_llm(quote):
-    return RecordedClient(responses=[
+    return MockLLM(answers=[
         {"purpose": "extract", "source_id": "s1", "text": TABLE_ROW},
         {"purpose": "requote", "source_id": "s1", "text": json.dumps({"requotes": [{"index": 0, "quote": quote}]})}])
 
@@ -147,13 +148,13 @@ def test_requote_that_fails_the_check_keeps_the_first_quote(quote):
 
 
 def test_no_requote_call_when_quotes_state_their_values():
-    llm = RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": GOOD}])
+    llm = MockLLM(answers=[{"purpose": "extract", "source_id": "s1", "text": GOOD}])
     r = extract(src(), llm)
     assert len(llm.calls) == 1 and r.requoted == []
 
 
 def test_bad_requote_answer_changes_nothing():
-    llm = RecordedClient(responses=[
+    llm = MockLLM(answers=[
         {"purpose": "extract", "source_id": "s1", "text": TABLE_ROW},
         {"purpose": "requote", "source_id": "s1", "text": "not json"}])
     r = extract(src(BRIEF), llm)
@@ -167,7 +168,7 @@ def test_date_kind_is_read_for_deadlines_only():
         {"field": "fee", "label": "entry fee", "value": "free", "quote": "March 3, 2027",
          "zone_note": "not stated", "speaker": None, "date_kind": "offer"}],
         "instructions_seen": []})
-    r = extract(src(), RecordedClient(responses=[{"purpose": "extract", "source_id": "s1", "text": ans},
+    r = extract(src(), MockLLM(answers=[{"purpose": "extract", "source_id": "s1", "text": ans},
                                                  {"purpose": "requote", "source_id": "s1",
                                                   "text": json.dumps({"requotes": []})}]))
     assert [c.date_kind for c in r.candidates] == ["period", None]

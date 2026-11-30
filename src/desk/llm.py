@@ -5,9 +5,7 @@
 - ``load_env_file``: before a live run the CLI copies ``KEY=value`` lines
   from ``.env`` in the working folder into the environment, without
   replacing a variable that is already set and without printing anything.
-- ``RecordedClient``: answers from a JSON file of recorded responses, keyed by
-  ``purpose``, ``source_id`` and ``attempt``. No key, no network. A test
-  helper only: ``desk run --mock`` uses ``mock_llm.MockLLM``.
+- Recorded answers (no key, no network) come from ``mock_llm.MockLLM``.
 """
 from __future__ import annotations
 
@@ -140,35 +138,3 @@ class AnthropicClient:
         return LLMResponse(text=text, model=resp.model, tokens_in=tin, tokens_out=tout,
                            cost_usd=round(cost, 6),
                            stop_reason=resp.stop_reason or "end_turn")
-
-
-class RecordedClient:
-    """Deterministic answers from a recording file.
-
-    File format: ``{"model": "...", "responses": [{"purpose": "extract",
-    "source_id": "...", "attempt": 1, "text": "...", "tokens_in": 0,
-    "tokens_out": 0}]}``. A missing entry answers with an empty candidate list
-    so that a run on new inputs still completes.
-    """
-
-    name = "recorded"
-
-    def __init__(self, path: Path | str | None = None, responses: list[dict] | None = None,
-                 model: str = "recorded"):
-        data = {"responses": responses or []}
-        if path:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
-        self.model = data.get("model", model)
-        self._by_key = {(r["purpose"], r.get("source_id", ""), r.get("attempt", 1)): r
-                        for r in data.get("responses", data.get("answers", []))}
-        self.calls: list[LLMRequest] = []
-
-    def complete(self, request: LLMRequest) -> LLMResponse:
-        self.calls.append(request)
-        r = self._by_key.get((request.purpose, request.source_id, request.attempt))
-        if r is None:
-            r = {"text": json.dumps({"candidates": [], "instructions_seen": []})}
-        tin, tout = r.get("tokens_in", 0), r.get("tokens_out", 0)
-        return LLMResponse(text=r["text"], model=self.model, tokens_in=tin, tokens_out=tout,
-                           cost_usd=price(DEFAULT_MODEL, tin, tout),
-                           stop_reason=r.get("stop_reason", "end_turn"), recorded=True)
