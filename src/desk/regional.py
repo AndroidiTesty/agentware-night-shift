@@ -315,6 +315,7 @@ class Review:
     ambiguous: str | None = None
     alternatives: tuple[Alternative, ...] = ()
     note: str | None = None
+    value: str | None = None  # a value code read from the quote itself (readings_from_quote)
 
 
 def _swap(value: str) -> str | None:
@@ -362,6 +363,46 @@ def _review_date(c: Candidate, src: Source) -> Review:
                                        f"{'day' if order == 'dmy' else 'month'} first here: {why})"))
             return Review(note=f"date order {'day' if order == 'dmy' else 'month'} first: {why}")
     return Review()
+
+
+def read_quote_date(c: Candidate, src: Source) -> Review | None:
+    """A deadline whose value the model left unusable ("--", "unclear") while its quote holds
+    one numeric date such as 03/04/2027: code reads the quote itself. If the source settles the
+    order, the record takes that reading; if not, both readings become the alternatives, so a
+    question can only offer dates the quote really allows."""
+    if c.field is not FieldKind.DEADLINE:
+        return None
+    q = normalize(c.quote)
+    found = list(_NUM_DATE.finditer(q))
+    if len(found) != 1:
+        return None
+    m = found[0]
+    a, b, sep, y = int(m.group(1)), int(m.group(3)), m.group(2), m.group(4)
+    if len(y) != 4:
+        return None
+    try:
+        dmy = date(int(y), b, a).isoformat()
+    except ValueError:
+        dmy = None
+    try:
+        mdy = date(int(y), a, b).isoformat()
+    except ValueError:
+        mdy = None
+    if not (dmy or mdy):
+        return None
+    if dmy and mdy and dmy != mdy:
+        order, why = date_order(src, sep)
+        if order is None:
+            return Review(ambiguous=(f"ambiguous date: {m.group(0)} is {_say(dmy)} read day first and "
+                                     f"{_say(mdy)} read month first; {why}; the model gave no usable value, "
+                                     "so code read the quote"),
+                          alternatives=(Alternative(dmy, c.quote, c.speaker, True),
+                                        Alternative(mdy, c.quote, c.speaker, True)))
+        pick = dmy if order == "dmy" else mdy
+        return Review(note=f"value read by code from the quote ({m.group(0)}, "
+                           f"{'day' if order == 'dmy' else 'month'} first: {why})", value=pick)
+    return Review(note=f"value read by code from the quote ({m.group(0)}, only one reading is a real date)",
+                  value=dmy or mdy)
 
 
 def _say(value: str | None) -> str:
@@ -465,3 +506,52 @@ def flags(v: RecordVersion, text: str | None = None) -> list[str]:
     if m:
         out.append(m)
     return out
+
+
+# ---------------------------------------------------------------- dates a question may offer
+
+_MON_RE = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_DAY_MON = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{_MON_RE}", re.I)
+_MON_DAY = re.compile(rf"\b{_MON_RE}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b", re.I)
+_ISO_D = re.compile(r"\b\d{4}-(\d{2})-(\d{2})\b")
+_ABBR = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+
+def day_months(text: str) -> set[tuple[int, int]]:
+    """Every (month, day) a text can be read as naming: words, ISO, and numeric dates in both
+    orders (03/04 gives 3 April and 4 March)."""
+    out: set[tuple[int, int]] = set()
+    t = text or ""
+    for m in _DAY_MON.finditer(t):
+        out.add((_ABBR.index(m.group(2).lower()[:3]) + 1, int(m.group(1))))
+    for m in _MON_DAY.finditer(t):
+        out.add((_ABBR.index(m.group(1).lower()[:3]) + 1, int(m.group(2))))
+    for m in _ISO_D.finditer(t):
+        out.add((int(m.group(1)), int(m.group(2))))
+    for m in _NUM_DATE.finditer(t):
+        a, b = int(m.group(1)), int(m.group(3))
+        out.add((b, a))
+        out.add((a, b))
+    return {(mo, d) for mo, d in out if 1 <= mo <= 12 and 1 <= d <= 31}
+
+
+def question_dates_unsupported(question: str, source_text: str) -> list[str]:
+    """Dates a question offers that no reading of the source text gives, as "5 March"."""
+    allowed = day_months(source_text)
+    bad = sorted(day_months_words(question) - allowed)
+    from .verify import _MONTHS
+    return [f"{d} {_MONTHS[mo - 1].capitalize()}" for mo, d in bad]
+
+
+def day_months_words(text: str) -> set[tuple[int, int]]:
+    """Dates a sentence names in words or ISO form (a question's own readings; numeric dates in
+    a question are usually the source's own and are judged by ``day_months``)."""
+    out: set[tuple[int, int]] = set()
+    t = text or ""
+    for m in _DAY_MON.finditer(t):
+        out.add((_ABBR.index(m.group(2).lower()[:3]) + 1, int(m.group(1))))
+    for m in _MON_DAY.finditer(t):
+        out.add((_ABBR.index(m.group(1).lower()[:3]) + 1, int(m.group(2))))
+    for m in _ISO_D.finditer(t):
+        out.add((int(m.group(1)), int(m.group(2))))
+    return {(mo, d) for mo, d in out if 1 <= mo <= 12 and 1 <= d <= 31}

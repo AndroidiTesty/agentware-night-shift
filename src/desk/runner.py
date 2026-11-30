@@ -522,6 +522,18 @@ class Runner:
         if emit:
             self.emit(te.quote_checked(self.run_id, src.id, c.label, c.quote, check))
         problem = year_problem(c, src) or check_value(c) or value_in_quote(c)
+        code_read = None
+        if check.verified and problem == "invalid date":
+            code_read = regional.read_quote_date(c, src)
+            if code_read is not None and code_read.value:
+                c = replace(c, value=code_read.value)
+                problem = year_problem(c, src) or check_value(c) or value_in_quote(c)
+        if code_read is not None and code_read.ambiguous and check.verified:
+            return RecordVersion(record_id=c.record_id, field=c.field, label=c.label, value=None,
+                                 quote=c.quote, source_id=src.id, status=RecordStatus.DISPUTED,
+                                 reason=code_read.ambiguous, run_id=self.run_id, created_at=utc_now(),
+                                 zone_note=c.zone_note, speaker=c.speaker, date_kind=c.date_kind,
+                                 alternatives=code_read.alternatives)
         if not check.verified:
             status, reason = RecordStatus.UNVERIFIED, check.reason
         elif problem:
@@ -539,6 +551,8 @@ class Runner:
                 status, reason, alternatives = RecordStatus.DISPUTED, rev.ambiguous, rev.alternatives
             elif rev.note:
                 reason = f"{reason}; {rev.note}"
+            if code_read is not None and code_read.note:
+                reason = f"{reason}; {code_read.note}"
         return RecordVersion(record_id=c.record_id, field=c.field, label=c.label, value=c.value,
                              quote=c.quote, source_id=src.id, status=status, reason=reason,
                              run_id=self.run_id, created_at=utc_now(), zone_note=c.zone_note,

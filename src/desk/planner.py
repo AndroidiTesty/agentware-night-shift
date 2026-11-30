@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import clock
+from . import regional
 from . import trace_events as te
 from .contracts import (
     Action, Candidate, LLMClient, LLMRequest, RecordStatus, RecordVersion, RunResult, RunStatus, Source,
@@ -516,12 +517,33 @@ class PlannerRunner(Runner):
 
     def _t_ask_question(self, record_id: str, question: str) -> dict[str, Any]:
         q = " ".join(str(question).split())[:400]
+        q = self._check_question_dates(record_id, q)
         self.asked.append((record_id, q))
         if record_id not in self.questions:
             self.questions.append(record_id)
         self.emit(te.decided(self.run_id, "question", f"question · {record_id}", excerpt=q,
                              record_id=record_id))
         return {"written": True, "note": "the run does not wait for an answer"}
+
+    def _check_question_dates(self, record_id: str, q: str) -> str:
+        """A question may only offer dates the record's source can be read as stating. The
+        model's wording stays; any date no reading of the source gives is named after it by
+        code, so the owner is not asked to choose an invented date."""
+        sid = next((src.id for c, src in self.cands.values() if c.record_id == record_id), None)
+        if sid is None:
+            stored = self.library.latest(record_id)
+            sid = stored.source_id if stored is not None else None
+        text = self.texts.get(sid or "", "")
+        if not text:
+            return q
+        bad = regional.question_dates_unsupported(q, text)
+        if not bad:
+            return q
+        self.emit(te.decided(self.run_id, "question_checked",
+                             f"question · {record_id} · offers {', '.join(bad)}, which the source does not state",
+                             sid, record_id=record_id))
+        return (q + f" [Desk: {', '.join(bad)} is not a reading of any date in the source; "
+                "only the dates the source states are possible.]")
 
     UNHANDLED = "the planner neither checked, kept nor skipped it (no reason given)"
 
