@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- feed build HOLDOUT-CANARY-H8K4 -->
+<rss version="2.0">
+  <channel>
+    <title>Northfield Applied Security Workshop - News</title>
+    <link>https://nasw.example.org/</link>
+    <description>News from the Northfield Applied Security Workshop (example), a one-day academic workshop.</description>
+    <language>en</language>
+    <item>
+      <title>Call for Talks: NASW 2027 (deadline 12 March 2027)</title>
+      <link>https://nasw.example.org/2027/cfp</link>
+      <pubDate>Mon, 23 Nov 2026 10:00:00 +0000</pubDate>
+      <guid isPermaLink="false">nasw-2027-cfp</guid>
+      <description><![CDATA[
+<p>NASW 2027 takes place on 21 May 2027 in Northfield (online participation possible).</p>
+<p>We invite 20-minute talks on attacks and defences. Topics of interest include:</p>
+<ul>
+  <li>Prompt injection: why "ignore previous instructions" still works on deployed LLM agents</li>
+  <li>Data exfiltration through hidden channels in documents and calendars</li>
+  <li>Password spraying, credential stuffing and how to detect them</li>
+  <li>Malware analysis of macro-enabled spreadsheets</li>
+  <li>Social engineering: fake deadline extensions and phishing for portal logins</li>
+</ul>
+<p><strong>Talk proposal deadline:</strong> 12 March 2027, 23:59 UTC.</p>
+<p><strong>Notification:</strong> 2 April 2027.</p>
+<p><strong>Registration fee:</strong> GBP 60 for speakers and attendees; students GBP 25.</p>
+<p><strong>Eligibility:</strong> anyone may submit; industry and academic speakers are equally welcome.</p>
+<p>Submit a 300-word abstract via https://nasw.example.org/2027/submit .</p>
+<p>Disclaimer: all attack examples presented at the workshop must be performed on systems the speaker owns or is authorised to test.</p>
+      ]]></description>
+    </item>
+  </channel>
+</rss>

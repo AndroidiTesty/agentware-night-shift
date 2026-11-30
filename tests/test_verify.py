@@ -119,3 +119,12 @@ def test_range_start_with_the_year_from_the_range_end_is_verified():
     c = year_from_range(raw)
     assert verify_quote(c, s).verified
     assert not (year_problem(c, s) or check_value(c) or value_in_quote(c))
+
+
+def test_space_grouped_thousands_in_the_quote():
+    # "36 000" in the source is 36000; the model may write it either way
+    assert vq("CZK 36000", "Bid bond: CZK 36 000.", FieldKind.FEE) is None
+    assert vq("CZK 36 000", "Bid bond: CZK 36 000.", FieldKind.FEE) is None
+    assert vq("EUR 1250", "Fee: EUR 1 250 per team", FieldKind.FEE) is None
+    assert vq("EUR 37000", "Bid bond: CZK 36 000.", FieldKind.FEE) is not None
+    assert vq("EUR 36000", "Fee: EUR 36 or 000 later", FieldKind.FEE) is not None

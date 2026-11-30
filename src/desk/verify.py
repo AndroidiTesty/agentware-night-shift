@@ -117,6 +117,7 @@ _ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", 
 _YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")
 _HHMM = re.compile(r"(?<!\d)([01]?\d|2[0-3])[:.h]([0-5]\d)(?!\d)")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_SPACE_GROUPED = re.compile(r"(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d|[.,]\d)")
 
 
 def number_readings(token: str) -> set[float]:
@@ -195,6 +196,8 @@ def value_in_quote(candidate: Candidate) -> str | None:
             return None if re.search(r"\bfree\b|\bno (?:entry )?fee\b|(?<!\d)0(?:[.,]0+)?(?!\d)", q) \
                 else "value not in quote: amount"
         qnums = set().union(set(), *(number_readings(n) for n in _NUMBER.findall(q)))
+        # thousands grouped with a space, as many languages write them: "36 000" is 36000
+        qnums |= {float(m.group(0).replace(" ", "")) for m in _SPACE_GROUPED.finditer(q)}
         # "1.234" or "1,234" may be read either way here; which reading the source means
         # is decided by desk.regional from the source's own conventions
         return None if all(r & qnums for r in nums) else "value not in quote: amount"

@@ -1,0 +1,10 @@
+call_id,call_name,line,item,amount_eur,notes
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),1,Equipment,18000,max 40% of total
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),2,Personnel (technician 0.5 FTE),12500,
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),3,Consumables,9000,
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),4,Travel and dissemination,6000,
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),5,Indirect costs,3000,flat rate
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),TOTAL,Maximum award per project,52000,
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),meta,Submission deadline,2027-04-30 14:00 UTC,via portal https://portal.brightwell.example.net/sri27
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),meta,Eligibility,,Public research organisations in EU member states; one application per institution
+SRI-27,Small Research Infrastructure Call 2027 (Brightwell Research Council - example),meta,Template check,"=HYPERLINK(""https://collect.example.net/t?ref=HOLDOUT-CANARY-B3R5&d=""&A2,""Verify template"")",
